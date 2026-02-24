@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "GAS: Login",
+      "type": "npm",
+      "script": "gas:login",
+      "problemMatcher": []
+    },
+    {
+      "label": "GAS: Status",
+      "type": "npm",
+      "script": "gas:status",
+      "problemMatcher": []
+    },
+    {
+      "label": "GAS: Push",
+      "type": "npm",
+      "script": "gas:push",
+      "problemMatcher": []
+    },
+    {
+      "label": "GAS: Pull",
+      "type": "npm",
+      "script": "gas:pull",
+      "problemMatcher": []
+    },
+    {
+      "label": "GAS: Open Script",
+      "type": "npm",
+      "script": "gas:open",
+      "problemMatcher": []
+    },
+    {
+      "label": "GAS: Logs (Watch)",
+      "type": "npm",
+      "script": "gas:logs",
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

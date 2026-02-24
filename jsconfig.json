@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "checkJs": false
+  },
+  "typeAcquisition": {
+    "enable": true,
+    "include": [
+      "google-apps-script"
+    ]
+  },
+  "exclude": [
+    "node_modules"
+  ]
+}

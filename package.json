@@ -1,0 +1,19 @@
+{
+  "name": "my-gas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google Apps Script workflow for Growth OS",
+  "scripts": {
+    "gas:login": "clasp login",
+    "gas:status": "clasp status",
+    "gas:push": "clasp push",
+    "gas:pull": "clasp pull",
+    "gas:open": "clasp open",
+    "gas:deploy": "clasp deploy",
+    "gas:logs": "clasp logs --watch"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.5.0",
+    "@types/google-apps-script": "^1.0.92"
+  }
+}
