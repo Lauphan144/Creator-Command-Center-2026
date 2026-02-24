@@ -159,3 +159,281 @@ Notes:
    - Home refreshes automatically
    - `Dashboard Freshness` changes to current-week/done state
 5. Confirm `Next Action` CTA prioritizes dashboard rebuild when Weekly Review is done but dashboard is stale
+
+## WebApp-MVP Sprint A UAT (Shell + Headless Admin APIs)
+
+1. `clasp push`
+2. Deploy Apps Script as Web App (test deployment is fine)
+3. Open Web App URL and confirm `Growth OS Web App (MVP Shell)` loads
+4. Click `Reload Bootstrap` and confirm spreadsheet/app metadata appears
+5. Test links:
+   - `Open Spreadsheet`
+   - `Open Dashboard Sheet`
+6. Test headless admin buttons (one by one) and confirm success toast JSON:
+   - `Build Dashboard Sheet`
+   - `Apply Theme`
+   - `Upgrade KPI_Daily Studio`
+   - `Build User Guide`
+   - `Build Operating Manual`
+   - `Sync Operating Manual`
+7. Test `Setup / Reset (Safe Backup)` with confirm dialog and verify backup behavior still works
+8. Confirm Google Sheet + Sidebar flow still works (backward compatibility)
+
+## WebApp-MVP Sprint B UAT (Core Flows in Web App)
+
+1. Open Web App URL and confirm tabs exist:
+   - `Home`, `Quick Add`, `Video Log`, `Daily KPI`, `Weekly Review`, `Settings`, `Admin Tools`
+2. `Home` tab:
+   - status/progress/checklist/CTA loads
+   - `Open Dashboard Sheet` / `Open Settings Sheet` open correct sheet URLs
+   - `Build / Update Weekly Review` and `Build Dashboard Sheet` work from Home
+3. `Quick Add`:
+   - add 1 idea successfully
+4. `Video Log`:
+   - add 1 video successfully
+   - Home status refreshes (`Video hôm nay`)
+5. `Daily KPI`:
+   - autofill by date works
+   - `Log KPI` works
+   - KPI stats panel loads
+   - Home status refreshes (`KPI hôm nay`)
+6. `Weekly Review`:
+   - `Build / Update Weekly Review` works
+   - `Open Weekly_Review Sheet` opens correct sheet URL
+7. `Settings`:
+   - load current settings
+   - save basic settings works
+8. `Admin Tools`:
+   - headless buttons still work inside the same Web App
+9. Backward compatibility:
+   - Google Sheets + Sidebar vẫn hoạt động bình thường sau khi thêm Web App
+
+## WebApp-MVP Sprint C UAT (UI Polish + Admin Gating)
+
+1. Open Web App on desktop and mobile-width viewport
+2. Confirm tabs remain usable on narrow width (scroll horizontally if needed)
+3. Confirm `Admin Tools` tab appears in locked style by default
+4. Try opening `Admin Tools` while locked:
+   - app redirects/keeps user out of admin panel
+   - shows guidance toast to unlock in `Settings`
+5. In `Settings`, use `Unlock Admin Tools`
+   - confirm admin status text updates
+   - admin tab unlocks visually
+6. Open `Admin Tools` and run one headless action successfully
+7. Click `Lock Admin Tools` (from Settings or Admin panel)
+   - confirm admin actions are blocked again
+8. Reload Web App and confirm lock/unlock state persists on same browser (UI localStorage)
+
+## WebApp-MVP Sprint D UAT (Policy-Aware Admin Gating)
+
+1. Add (or verify) key in sheet `Settings`:
+   - `admin_allowed_emails`
+   - value = comma-separated email list (optional)
+2. Case A - no policy (`admin_allowed_emails` empty):
+   - Web App should keep manual unlock behavior from Sprint C
+3. Case B - policy configured and current user email is allowed:
+   - Web App bootstrap shows `Admin policy: allowed`
+   - Admin Tools appears unlocked by policy (no manual unlock required)
+4. Case C - policy configured and current user email is NOT allowed:
+   - Web App bootstrap shows `Admin policy: denied`
+   - Admin Tools stays locked and admin actions are blocked even if clicking unlock
+5. Case D - policy configured but email unavailable in deployment mode:
+   - Web App shows `unknown_user`
+   - manual unlock may remain available (UI-only fallback), but admin APIs are expected to fail closed at backend
+6. Mobile check:
+   - tabs can still be used via horizontal scroll on narrow width
+   - top bar remains visible (sticky) while scrolling
+
+## WebApp-MVP Sprint E UAT (Backend Admin Auth + Mobile Action Bars)
+
+1. Configure `admin_allowed_emails` in `Settings` with an email that is NOT the current Web App user
+2. Open Web App and verify:
+   - `Admin policy: denied` in bootstrap summary
+   - Admin tab remains blocked
+   - Admin actions cannot run (backend rejects)
+3. Remove policy (or set empty `admin_allowed_emails`) and verify:
+   - Manual unlock works again
+   - Admin actions run normally
+4. (Optional) If deployment mode hides active user email:
+   - `unknown_user` mode appears
+   - UI may unlock, but admin action should fail with backend auth error
+5. Mobile/narrow viewport:
+   - Form action rows in `Quick Add`, `Video Log`, `Daily KPI`, `Weekly Review`, `Settings` stay visible as sticky action bars while scrolling
+
+## WebApp-MVP Sprint F UAT (Shared UI Helpers Extraction)
+
+1. `clasp push` and reload both:
+   - Google Sheets sidebar (`Open Sidebar`)
+   - Web App URL
+2. Sidebar smoke test:
+   - `Add Video`, `Log KPI`, `Build / Update Weekly Review`, `Save Settings`
+   - confirm toast/busy states still work normally
+3. Web App smoke test:
+   - `Home` quick actions
+   - `Add Video`, `Log KPI`, `Build / Update Weekly Review`
+   - one `Admin Tool` action (if unlocked/allowed)
+   - confirm toast/busy states still work normally
+4. Regression check:
+   - no `ReferenceError` in UI interactions related to `safeText`, `toast*`, `startBusy/endBusy`
+5. Optional maintainability check:
+   - verify helper functions now live in shared file `UiSharedClientHelpers.html`
+
+## Big UI Update v1 - Decisions Locked (BA/Owner)
+
+1. UI language: `VN-first`
+2. Density: `Comfortable`
+3. Dashboard v1 scope: `Cards + Tables` (no charts yet)
+4. Videos/KPI v1 scope: `Read-only list pages` (edit later)
+5. Admin visibility (v1): `Show locked/gated state` (do not hide completely)
+6. Bootstrap source (v1): `CDN`
+7. Web App role in product: `Primary UI`; Google Sheet remains backend + fallback
+8. Visual concept: `Option A - Studio Ops` (Bootstrap 5 + custom dark premium theme)
+
+## Sprint UI-v1-A UAT (Foundation + Bootstrap Shell + Modularization)
+
+1. `clasp push` and redeploy/reload Web App
+2. Confirm Web App loads with new `Studio Ops` shell:
+   - left navigation rail on desktop
+   - sticky top bar
+   - mobile horizontal tab strip
+3. Confirm tab switching still works for all panels:
+   - `Home`, `Quick Add`, `Video Log`, `Daily KPI`, `Weekly Review`, `Settings`, `Admin Tools`
+4. Confirm `Admin Tools` lock state updates correctly on both:
+   - desktop nav tab
+   - mobile nav tab
+5. Smoke test core actions (no regression):
+   - `Add Video`
+   - `Log KPI`
+   - `Build / Update Weekly Review`
+   - `Save Settings`
+6. Confirm Web App still shows bootstrap metadata and can open sheet links
+7. Optional code review check:
+   - `WebApp.html` now includes `webapp_ui_bootstrap.html` and `webapp_shell_header.html`
+
+## Sprint UI-v1-B UAT (Web Dashboard Summary Page - Read Only)
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Dashboard` in Web App
+3. Confirm page shows:
+   - summary cards (`Posts`, `Views`, `Revenue`, `Deep Work`, `Breaches`, `Target Progress`)
+   - `Top Videos This Week` table
+   - `Weekly Trend (KPI_Daily)` table
+4. Click `Refresh Summary`
+   - confirm loading/busy state on button
+   - confirm success toast
+5. Compare a few numbers with:
+   - `Dashboard` sheet (if already built)
+   - or `Videos` / `KPI_Daily` source rows for the current week
+6. Click `Build Dashboard Sheet`
+   - confirm action succeeds (if admin allowed/unlocked)
+   - confirm dashboard web summary refreshes afterward
+7. Regression check:
+   - Home tab still works
+   - Video/KPI/Weekly/Settings flows still run
+
+## Sprint UI-v1-C UAT (Videos Page - Read Only + Filter + Paging)
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Videos`
+3. Confirm page shows:
+   - filter toolbar (`date`, `channel`, `platform`, `search`, `sort`, `page size`)
+   - stats/meta chips
+   - videos table
+   - pagination controls (`Prev/Next`)
+4. Click `Refresh`
+   - confirm button busy state and success toast
+5. Filter tests:
+   - `Channel = Podcast`
+   - `Platform = TikTok`
+   - date range (last 7 days default)
+   - search by a keyword in title
+   - confirm table + row count update
+6. Sort tests:
+   - sort by `Views desc/asc`
+   - sort by `Date`
+7. Pagination tests:
+   - set page size = 10 (if enough rows)
+   - use `Prev/Next`
+   - confirm page info updates correctly
+8. Quick action tests:
+   - `Open Videos Sheet`
+   - `Go to Video Log`
+9. Regression check:
+   - `Video Log` add still works
+   - `Dashboard` tab still loads summary
+
+## Sprint UI-v1-D UAT (Daily KPI History - Read Only + Insights)
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Daily KPI`
+3. Confirm tab now includes:
+   - existing KPI form + stats/presets (top)
+   - new `KPI History (Read-only)` section (below)
+4. In KPI History section, confirm:
+   - filter toolbar (`date`, `breach only`, `sort`, `page size`)
+   - summary chips (logs, deep work, breaches, views, revenue, avg retention)
+   - history table
+   - pagination controls
+5. Click `Refresh`:
+   - button busy state works
+   - success toast appears
+6. Filter tests:
+   - `Breach Only = Yes`
+   - date range (default last 14 days)
+   - sort by `Deep Work` / `Views`
+7. Pagination tests (if enough rows):
+   - page size 10
+   - `Prev/Next`
+8. Log a new KPI using form above:
+   - confirm normal KPI save flow still works
+   - KPI History refreshes (new row appears in current filter/date range)
+9. Regression check:
+   - `KPI Stats` + `Autofill from Videos` still work
+   - Home status still updates after `Log KPI`
+
+## Sprint UI-v1-E UAT (Weekly Summary + Hash Routing + Polish)
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Weekly Review`
+3. Confirm page now shows `Weekly Summary (Current Week)` panel with:
+   - meta chips (week key/date range/built status)
+   - summary cards
+   - text previews (`Wins`, `Problems`, `Next Actions`)
+4. Click `Refresh` in Weekly Summary panel:
+   - button busy state works
+   - success toast appears
+5. Test `Build / Update Weekly Review`:
+   - action succeeds as before
+   - Weekly Summary refreshes afterward
+6. Edit text fields (`wins/problems/next_actions`) directly in sheet `Weekly_Review`, then come back and click `Refresh`:
+   - preview text updates in Web App
+7. Hash routing tests:
+   - open URL with `#dashboard`, `#videos`, `#review`
+   - correct tab/panel opens on load
+   - clicking tabs updates URL hash
+8. Regression checks:
+   - `Home`, `Dashboard`, `Videos`, `Daily KPI`, `Settings`, `Admin Tools` still work
+
+## v1 Polish Pass UAT (Toast Namespace + State Helpers + VN-first Copy)
+
+1. `clasp push`, reload:
+   - Web App
+   - Sidebar (Google Sheet)
+2. Toast regression:
+   - Trigger success/error/info toast in both Web App and Sidebar
+   - Confirm toast always visible (no Bootstrap `.toast` collision)
+3. Dashboard page:
+   - Click `Làm mới Summary`
+   - confirm success toast appears
+   - if API error occurs (or temporary break), top videos / trend table shows error state row
+4. Videos page:
+   - Click `Làm mới`
+   - confirm busy text and success toast VN-first
+   - confirm filter/paging still works
+5. Daily KPI tab:
+   - KPI History `Làm mới` works
+   - success/error toast hiển thị đúng
+6. Home CTA copy:
+   - `Mở Video Log` / `Mở Daily KPI` appears when status pending
+7. Sidebar regression:
+   - `Add Video`, `Log KPI`, `Build / Update Weekly Review` still show toast normally

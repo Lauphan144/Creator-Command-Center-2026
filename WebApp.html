@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <?!= includeHtml_("webapp_ui_bootstrap"); ?>
+  </head>
+  <body>
+    <div class="ops-page">
+      <?!= includeHtml_("webapp_shell_header"); ?>
+
+      <section class="panel active" id="panel-home">
+        <div class="grid2">
+          <div class="card">
+            <h3>Start Here</h3>
+            <div class="hint">Dùng tab này như bảng điều khiển nhanh. Web App là UI chính, Google Sheet là nơi lưu dữ liệu và xem dashboard/detail.</div>
+
+            <div class="divider"></div>
+            <div class="mini"><b>Daily flow</b><span class="chip green">Daily</span></div>
+            <div class="steps">
+              <div class="step"><b>1.</b> Log video trong <b>Video Log</b>.</div>
+              <div class="step"><b>2.</b> Log <b>Daily KPI</b> (autofill metrics từ Videos nếu có).</div>
+              <div class="step"><b>3.</b> Nếu có ý tưởng mới, ghi thêm ở <b>Quick Add</b>.</div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="mini"><b>Weekly flow</b><span class="chip blue">Weekly</span></div>
+            <div class="steps">
+              <div class="step"><b>1.</b> Build / Update Weekly Review.</div>
+              <div class="step"><b>2.</b> Build Dashboard Sheet để refresh snapshot.</div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="sectionHead">
+              <h3>Today Status</h3>
+              <button id="btn_home_refresh" class="miniBtn" onclick="refreshHomeStatusFromBtn()">Refresh</button>
+            </div>
+            <div class="steps">
+              <div class="step" id="home_status_video">Đang kiểm tra video…</div>
+              <div class="step" id="home_status_kpi">Đang kiểm tra KPI…</div>
+              <div class="step" id="home_status_weekly">Đang kiểm tra Weekly Review…</div>
+            </div>
+
+            <div class="divider"></div>
+            <h3>This Week Progress</h3>
+            <div class="progressRow" id="home_progress_box">
+              <div class="progressLine">Đang tải progress tuần…</div>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Dashboard Freshness</h3>
+            <div class="steps">
+              <div class="step" id="home_dashboard_freshness">Đang kiểm tra dashboard…</div>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Main Workflow Checklist</h3>
+            <div class="checklist" id="home_checklist_box">
+              <div class="checkitem">Đang tải checklist…</div>
+            </div>
+
+            <div class="divider"></div>
+            <div class="ctaCard" id="home_cta_card">
+              <div class="mini"><b>Next Action</b></div>
+              <div id="home_cta_text" class="hint">Đang xác định action ưu tiên…</div>
+              <div class="btnrow">
+                <button id="btn_home_next_action" class="primary" onclick="runHomeNextAction()">Đang tải…</button>
+              </div>
+            </div>
+            <div id="toast_home"></div>
+          </div>
+
+          <div>
+            <div class="card">
+              <h3>Quick Actions</h3>
+              <div class="btnrow">
+                <button class="blue" onclick="openSheet('Dashboard')">Open Dashboard Sheet</button>
+                <button id="btn_home_weekly" class="primary" onclick="runWeeklyFromHome()">Build / Update Weekly Review</button>
+              </div>
+              <div class="btnrow">
+                <button id="btn_home_dashboard" class="blue" onclick="buildDashboardFromHome()">Build Dashboard Sheet</button>
+                <button onclick="openSheet('Settings')">Open Settings Sheet</button>
+              </div>
+              <div class="btnrow">
+                <button class="blue" onclick="openSpreadsheet()">Open Spreadsheet</button>
+                <button class="blue" onclick="openAdminTools()">Open Admin Tools</button>
+              </div>
+              <div class="hint">
+                <span class="chip green">Daily</span> dùng hằng ngày •
+                <span class="chip blue">Weekly</span> dùng cuối tuần •
+                <span class="chip orange">Admin</span> dành cho setup/nâng cấp.
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Main Sheets You’ll Use</h3>
+              <div class="hint">
+                <b>Main:</b> Dashboard, Videos, KPI_Daily, Weekly_Review<br/>
+                <b>Advanced/Optional:</b> Settings, Operating_Manual, Operating_Log, Deals, Tasks
+              </div>
+              <div class="btnrow">
+                <a class="pillLink" href="javascript:void(0)" onclick="openSheet('Videos')">Open Videos</a>
+                <a class="pillLink" href="javascript:void(0)" onclick="openSheet('KPI_Daily')">Open KPI_Daily</a>
+                <a class="pillLink" href="javascript:void(0)" onclick="openSheet('Weekly_Review')">Open Weekly_Review</a>
+              </div>
+              <div id="toast_links"></div>
+            </div>
+
+            <div class="card">
+              <h3>Web App Bootstrap</h3>
+              <div class="item" id="boot_summary">Đang tải metadata…</div>
+              <div class="btnrow">
+                <button class="blue" onclick="reloadBootstrap()">Reload Bootstrap</button>
+              </div>
+              <div id="toast_boot"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-dashboard">
+        <div class="card">
+          <div class="dashToolbar">
+            <div>
+              <h3 style="margin-bottom:4px;">Dashboard (Web Summary)</h3>
+              <div class="hint">Xem snapshot tuần hiện tại trực tiếp trên Web App. Dữ liệu lấy từ <b>Videos</b> và <b>KPI_Daily</b>.</div>
+            </div>
+            <div class="btnrow" style="margin-top:0;">
+              <button id="btn_dash_refresh" class="blue" onclick="refreshDashboardWebSummary()">Làm mới Summary</button>
+              <button class="blue" onclick="openSheet('Dashboard')">Mở Dashboard Sheet</button>
+              <button id="btn_dash_build_sheet" class="primary" onclick="buildDashboardFromDashboardPage()">Build Dashboard Sheet</button>
+            </div>
+          </div>
+          <div class="dashMeta" id="dash_meta_line">
+            <span class="softBadge">Đang tải dashboard summary…</span>
+          </div>
+          <div id="toast_dashboard"></div>
+        </div>
+
+        <div class="statsGrid" id="dash_stats_grid">
+          <div class="statCard"><div class="statLabel">Loading</div><div class="statValue">…</div><div class="statSub">Đang tải cards</div></div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>Top Videos This Week</h3>
+            <div class="tableWrap">
+              <table class="opsTable">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Channel</th>
+                    <th>Platform</th>
+                    <th class="centerCell">Views</th>
+                    <th class="centerCell">Ret 1–3s</th>
+                  </tr>
+                </thead>
+                <tbody id="dash_top_videos_body">
+                  <tr><td colspan="6" class="mutedCell">Đang tải dữ liệu…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Weekly Trend (KPI_Daily)</h3>
+            <div class="tableWrap">
+              <table class="opsTable">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th class="centerCell">Videos</th>
+                    <th class="centerCell">Deep Work</th>
+                    <th class="centerCell">Views</th>
+                    <th class="centerCell">Revenue</th>
+                    <th class="centerCell">Breach</th>
+                  </tr>
+                </thead>
+                <tbody id="dash_trend_body">
+                  <tr><td colspan="6" class="mutedCell">Đang tải dữ liệu…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-videos">
+        <div class="card">
+          <div class="toolbarRow">
+            <div>
+              <h3 style="margin-bottom:4px;">Videos (Read-only)</h3>
+              <div class="hint">Xem dữ liệu trực tiếp từ sheet <b>Videos</b> với filter + phân trang. Dùng tab <b>Video Log</b> để nhập mới.</div>
+            </div>
+            <div class="btnrow" style="margin-top:0;">
+              <button id="btn_videos_refresh" class="blue" onclick="refreshVideosPage()">Làm mới</button>
+              <button class="blue" onclick="openSheet('Videos')">Mở Videos Sheet</button>
+              <button class="primary" onclick="activateTab('video')">Đi tới Video Log</button>
+            </div>
+          </div>
+
+          <div class="filterBar">
+            <div class="filterField span2">
+              <span class="miniLabel">Date From</span>
+              <input id="videos_date_from" type="date" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Date To</span>
+              <input id="videos_date_to" type="date" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Channel</span>
+              <select id="videos_channel">
+                <option value="">All</option>
+                <option>Podcast</option>
+                <option>EmpathyLab</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Platform</span>
+              <select id="videos_platform">
+                <option value="">All</option>
+                <option>TikTok</option>
+                <option>YouTubeShorts</option>
+                <option>Reels</option>
+                <option>YouTube</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Sort By</span>
+              <select id="videos_sort_by">
+                <option value="date_posted">Date</option>
+                <option value="views">Views</option>
+                <option value="revenue_usd">Revenue</option>
+                <option value="retention_1_3">Retention 1–3s</option>
+                <option value="avg_watch_sec">Avg Watch</option>
+                <option value="title">Title</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Sort Dir</span>
+              <select id="videos_sort_dir">
+                <option value="desc">Desc</option>
+                <option value="asc">Asc</option>
+              </select>
+            </div>
+            <div class="filterField span6">
+              <span class="miniLabel">Search</span>
+              <input id="videos_search" placeholder="Tìm theo title hoặc video_id…" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Page Size</span>
+              <select id="videos_page_size">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="filterField span4">
+              <div class="btnrow" style="margin-top:18px;">
+                <button class="blue" onclick="applyVideosFilters()">Apply Filters</button>
+                <button onclick="resetVideosFilters()">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashMeta" id="videos_meta_line">
+            <span class="softBadge">Đang tải videos…</span>
+          </div>
+          <div id="toast_videos"></div>
+        </div>
+
+        <div class="card">
+          <div class="tableWrap">
+            <table class="opsTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Title</th>
+                  <th>Channel</th>
+                  <th>Platform</th>
+                  <th class="centerCell">Views</th>
+                  <th class="centerCell">Ret 1–3s</th>
+                  <th class="centerCell">Avg Watch</th>
+                  <th class="centerCell">Revenue</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="videos_table_body">
+                <tr><td colspan="9" class="mutedCell">Đang tải dữ liệu…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pager">
+            <button id="btn_videos_prev" onclick="changeVideosPage(-1)">Prev</button>
+            <button id="btn_videos_next" class="blue" onclick="changeVideosPage(1)">Next</button>
+            <span class="pagerInfo" id="videos_pager_info">Page 1 / 1</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-quick">
+        <div class="card">
+          <h3>Quick Add (Idea)</h3>
+          <div class="row">
+            <div>
+              <label>Channel</label>
+              <select id="idea_channel"><option>Podcast</option><option>EmpathyLab</option><option>Other</option></select>
+            </div>
+            <div>
+              <label>Priority (1–5)</label>
+              <input id="idea_priority" type="number" min="1" max="5" value="3"/>
+            </div>
+          </div>
+          <label>Topic</label>
+          <input id="idea_topic" placeholder="Ý tưởng chính..." />
+          <label>Hook</label>
+          <input id="idea_hook" placeholder="1–2s hook line" />
+          <div class="row">
+            <div>
+              <label>Tags</label>
+              <input id="idea_tags" placeholder="cat,psychology,shorts" />
+            </div>
+            <div>
+              <label>Source Link</label>
+              <input id="idea_link" placeholder="https://..." />
+            </div>
+          </div>
+          <label>Notes</label>
+          <textarea id="idea_notes" placeholder="Context thêm (optional)"></textarea>
+          <div class="btnrow mobileDock">
+            <button id="btn_add_idea" class="primary" onclick="addIdea()">Add Idea</button>
+            <button onclick="clearIdea()">Clear</button>
+          </div>
+          <div id="toast_quick"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-video">
+        <div class="card">
+          <h3>Video Log</h3>
+          <div class="hint">MVP dùng form đầy đủ (không phụ thuộc Sidebar). Có thể log nhanh với field chính trước, metrics nâng cao điền sau.</div>
+          <div class="row">
+            <div><label>Date Posted</label><input id="vid_date" type="date" /></div>
+            <div><label>Channel</label><select id="vid_channel"><option>Podcast</option><option>EmpathyLab</option><option>Other</option></select></div>
+          </div>
+          <div class="row">
+            <div><label>Platform</label><select id="vid_platform"><option>TikTok</option><option>YouTubeShorts</option><option>Reels</option><option>YouTube</option></select></div>
+            <div><label>Hook Style</label><select id="vid_hook_style"><option>question</option><option>shock</option><option>claim</option><option>story</option><option>other</option></select></div>
+          </div>
+          <label>Title</label><input id="vid_title" placeholder="Title / caption headline" />
+          <div class="row">
+            <div><label>Duration (sec)</label><input id="vid_duration" type="number" min="0" value="30" /></div>
+            <div><label>Link</label><input id="vid_link" placeholder="https://..." /></div>
+          </div>
+          <div class="divider"></div>
+          <div class="hint" title="Avg watch = thời gian xem trung bình. Retention 1–3s = % người xem còn ở giây 1-3.">
+            Metrics nâng cao: <b>Avg watch</b> và <b>Retention 1–3s</b> giúp đánh giá hook/hold.
+          </div>
+          <div class="row">
+            <div><label>Views</label><input id="vid_views" type="number" min="0" value="0" /></div>
+            <div><label>Avg Watch (sec)</label><input id="vid_watch" type="number" min="0" value="0" /></div>
+          </div>
+          <div class="row">
+            <div><label>Retention 1–3s (%)</label><input id="vid_ret" type="number" min="0" max="100" value="0" /></div>
+            <div><label>RPM/Reward (USD)</label><input id="vid_rpm" type="number" step="0.01" value="0" /></div>
+          </div>
+          <div class="row">
+            <div><label>Revenue (USD)</label><input id="vid_rev" type="number" step="0.01" value="0" /></div>
+            <div></div>
+          </div>
+          <label>Notes</label><textarea id="vid_notes" placeholder="What worked / what failed…"></textarea>
+          <div class="btnrow mobileDock">
+            <button id="btn_add_video" class="primary" onclick="addVideo()">Add Video</button>
+            <button onclick="clearVideo()">Clear</button>
+          </div>
+          <div id="toast_video"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-kpi">
+        <div class="grid2">
+          <div class="card">
+            <h3>Daily KPI</h3>
+            <div class="hint">Autofill có thể lấy metrics từ <b>Videos</b> theo ngày. Bạn chỉ cần log core fields trước.</div>
+            <div class="row">
+              <div><label>Date</label><input id="kpi_date" type="date" /></div>
+              <div><label>Dopamine breach?</label><select id="kpi_breach"><option>no</option><option>yes</option></select></div>
+            </div>
+            <div class="row">
+              <div><label>Deep work (hours)</label><input id="kpi_deep" type="number" step="0.5" min="0" value="0" /></div>
+              <div><label>Videos posted</label><input id="kpi_videos" type="number" min="0" value="0" /></div>
+            </div>
+            <div class="row">
+              <div><label>Podcast posts</label><input id="kpi_pod" type="number" min="0" value="0" /></div>
+              <div><label>Empathy posts</label><input id="kpi_emp" type="number" min="0" value="0" /></div>
+            </div>
+            <div class="advWrap">
+              <div class="mini"><b>Advanced metrics (autofill-friendly)</b></div>
+              <div class="hint">Thường không cần nhập tay: bấm Autofill theo ngày đã chọn để kéo từ Videos.</div>
+              <div class="row">
+                <div><label>Total views</label><input id="kpi_views" type="number" min="0" value="0" /></div>
+                <div><label>Median views</label><input id="kpi_median" type="number" min="0" value="0" /></div>
+              </div>
+              <div class="row">
+                <div><label>Avg watch (sec)</label><input id="kpi_watch" type="number" min="0" value="0" /></div>
+                <div><label>Retention 1–3s (%)</label><input id="kpi_ret" type="number" min="0" max="100" value="0" /></div>
+              </div>
+              <div class="row">
+                <div><label>Revenue (USD)</label><input id="kpi_rev" type="number" step="0.01" value="0" /></div>
+                <div></div>
+              </div>
+            </div>
+            <label>Notes</label><textarea id="kpi_notes" placeholder="1–2 câu: hôm nay tốt gì / fail gì"></textarea>
+            <div class="btnrow mobileDock">
+              <button class="blue" onclick="autofillKpiFromVideos()">Autofill from Videos</button>
+              <button id="btn_add_kpi" class="primary" onclick="addKpi()">Log KPI</button>
+              <button onclick="clearKpi()">Clear</button>
+            </div>
+            <div id="toast_kpi"></div>
+          </div>
+
+          <div>
+            <div class="card">
+              <h3>KPI Stats</h3>
+              <div class="grid2">
+                <div class="item"><div class="mini">Log streak</div><div id="stat_log" style="font-size:20px;font-weight:800;">–</div></div>
+                <div class="item"><div class="mini">No-breach streak</div><div id="stat_nobr" style="font-size:20px;font-weight:800;">–</div></div>
+                <div class="item"><div class="mini">This week deep (hrs)</div><div id="stat_deep" style="font-size:18px;font-weight:800;">–</div></div>
+                <div class="item"><div class="mini">This week breaches</div><div id="stat_br" style="font-size:18px;font-weight:800;">–</div></div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Presets</h3>
+              <div class="btnrow">
+                <button class="blue" onclick="presetRest()">Rest</button>
+                <button class="blue" onclick="presetProduction()">Production</button>
+                <button class="blue" onclick="presetSprint()">Sprint</button>
+                <button class="danger" onclick="presetBreach()">Breach</button>
+              </div>
+              <div class="hint">Presets set fields instantly. Bạn vẫn có thể chỉnh tay trước khi bấm Log KPI.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toolbarRow">
+            <div>
+              <h3 style="margin-bottom:4px;">KPI History (Read-only)</h3>
+              <div class="hint">Xem lịch sử KPI trực tiếp từ <b>KPI_Daily</b>. Phần nhập mới vẫn dùng form phía trên.</div>
+            </div>
+            <div class="btnrow" style="margin-top:0;">
+              <button id="btn_kpi_hist_refresh" class="blue" onclick="refreshKpiHistoryPage()">Refresh</button>
+              <button class="blue" onclick="openSheet('KPI_Daily')">Open KPI_Daily Sheet</button>
+            </div>
+          </div>
+
+          <div class="filterBar">
+            <div class="filterField span3">
+              <span class="miniLabel">Date From</span>
+              <input id="kpi_hist_date_from" type="date" />
+            </div>
+            <div class="filterField span3">
+              <span class="miniLabel">Date To</span>
+              <input id="kpi_hist_date_to" type="date" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Breach Only</span>
+              <select id="kpi_hist_breach_only">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Sort By</span>
+              <select id="kpi_hist_sort_by">
+                <option value="date">Date</option>
+                <option value="deep_work_hours">Deep Work</option>
+                <option value="videos_posted">Videos</option>
+                <option value="total_views">Views</option>
+                <option value="revenue_usd">Revenue</option>
+                <option value="retention_1_3">Retention 1–3s</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Sort Dir</span>
+              <select id="kpi_hist_sort_dir">
+                <option value="desc">Desc</option>
+                <option value="asc">Asc</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Page Size</span>
+              <select id="kpi_hist_page_size">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="filterField span4">
+              <div class="btnrow" style="margin-top:18px;">
+                <button class="blue" onclick="applyKpiHistoryFilters()">Apply Filters</button>
+                <button onclick="resetKpiHistoryFilters()">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashMeta" id="kpi_hist_meta_line">
+            <span class="softBadge">Đang tải KPI history…</span>
+          </div>
+          <div id="toast_kpi_hist"></div>
+        </div>
+
+        <div class="card">
+          <div class="tableWrap">
+            <table class="opsTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th class="centerCell">Videos</th>
+                  <th class="centerCell">Deep Work</th>
+                  <th class="centerCell">Podcast</th>
+                  <th class="centerCell">Empathy</th>
+                  <th class="centerCell">Views</th>
+                  <th class="centerCell">Revenue</th>
+                  <th class="centerCell">Ret 1–3s</th>
+                  <th class="centerCell">Breach</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="kpi_hist_table_body">
+                <tr><td colspan="10" class="mutedCell">Đang tải dữ liệu…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="btn_kpi_hist_prev" onclick="changeKpiHistoryPage(-1)">Prev</button>
+            <button id="btn_kpi_hist_next" class="blue" onclick="changeKpiHistoryPage(1)">Next</button>
+            <span class="pagerInfo" id="kpi_hist_pager_info">Page 1 / 1</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-review">
+        <div class="grid2">
+          <div class="card">
+            <h3>Weekly Review <span class="chip blue">Weekly</span></h3>
+            <label>Week Key (ISO) <span class="mini">[để trống = tuần này]</span></label>
+            <input id="wk_key" placeholder="e.g. 2026-W09 (optional)" />
+            <div class="btnrow mobileDock">
+              <button id="btn_run_weekly" class="primary" onclick="runWeekly()">Build / Update Weekly Review</button>
+              <button class="blue" onclick="openSheet('Weekly_Review')">Open Weekly_Review Sheet</button>
+            </div>
+            <div class="hint">Build / Update Weekly Review sẽ cập nhật <b>phần số liệu</b> từ <b>Videos</b>. Các text fields (<b>wins/problems/next_actions</b>) bạn ghi trực tiếp trong sheet <b>Weekly_Review</b>.</div>
+            <div id="toast_review"></div>
+          </div>
+          <div class="card">
+            <div class="toolbarRow">
+              <div>
+                <h3 style="margin-bottom:4px;">Weekly Summary (Current Week)</h3>
+                <div class="hint">Snapshot read-only của tuần hiện tại. Build/Update ở panel bên trái để ghi số liệu vào sheet `Weekly_Review`.</div>
+              </div>
+              <div class="btnrow" style="margin-top:0;">
+                <button id="btn_weekly_summary_refresh" class="blue" onclick="refreshWeeklySummary()">Refresh</button>
+              </div>
+            </div>
+            <div class="dashMeta" id="weekly_meta_line">
+              <span class="softBadge">Đang tải weekly summary…</span>
+            </div>
+            <div class="grid2" id="weekly_summary_cards">
+              <div class="item">Đang tải cards…</div>
+            </div>
+            <div class="divider"></div>
+            <div class="item">
+              <div class="mini"><b>Wins</b></div>
+              <div id="weekly_text_wins" class="hint">—</div>
+            </div>
+            <div class="item">
+              <div class="mini"><b>Problems</b></div>
+              <div id="weekly_text_problems" class="hint">—</div>
+            </div>
+            <div class="item">
+              <div class="mini"><b>Next Actions</b></div>
+              <div id="weekly_text_next" class="hint">—</div>
+            </div>
+            <div class="divider"></div>
+            <h3>Related Sheets</h3>
+            <div class="btnrow">
+              <button class="blue" onclick="openSheet('Weekly_Review')">Open Weekly_Review</button>
+              <button class="blue" onclick="openSheet('Dashboard')">Open Dashboard</button>
+              <button class="blue" onclick="buildDashboardFromHome()">Build Dashboard Sheet</button>
+            </div>
+            <div id="toast_weekly_summary"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-settings">
+        <div class="grid2">
+          <div class="card">
+            <h3>Settings <span class="chip orange">Admin / Occasional</span></h3>
+            <div class="hint">Các cấu hình hay dùng có thể chỉnh ngay tại đây. Setting kỹ thuật vẫn chỉnh trong sheet <b>Settings</b>.</div>
+            <label>Timezone</label><input id="set_timezone" placeholder="e.g. Asia/Ho_Chi_Minh" />
+            <div class="row">
+              <div><label>Podcast target / week</label><input id="set_target_podcast" type="number" min="0" step="1" value="14" /></div>
+              <div><label>Empathy target / week</label><input id="set_target_empathy" type="number" min="0" step="1" value="6" /></div>
+            </div>
+            <label>Default platforms</label><input id="set_default_platforms" placeholder="TikTok,YouTubeShorts,Reels" />
+            <div class="btnrow mobileDock">
+              <button id="btn_save_settings_basic" class="primary" onclick="saveBasicSettings()">Save Settings</button>
+              <button class="blue" onclick="loadSettingsForm()">Reload Values</button>
+              <button class="blue" onclick="openSheet('Settings')">Open Settings Sheet</button>
+            </div>
+            <div id="toast_settings"></div>
+          </div>
+          <div class="card">
+            <h3>Advanced / Admin Notes</h3>
+            <div class="item"><b>Setup / Reset</b> và các thao tác nâng cấp nằm ở tab <b>Admin Tools</b>.</div>
+            <div class="item"><b>perf_log_enabled</b> và các cài đặt kỹ thuật khác chỉnh trực tiếp trong sheet <b>Settings</b>.</div>
+            <div class="item">Web App này dùng lại cùng backend với Sidebar, nên bạn vẫn có thể fallback về Google Sheet nếu cần.</div>
+            <div class="divider"></div>
+            <div class="adminLockBox">
+              <div class="mini"><b>Admin Access (UI Gating)</b></div>
+              <div id="admin_lock_status" class="hint">Admin Tools đang khóa để tránh bấm nhầm. Đây là khóa UI (không phải security backend).</div>
+              <div class="btnrow">
+                <button id="btn_unlock_admin" class="blue" onclick="unlockAdminTools()">Unlock Admin Tools</button>
+                <button id="btn_lock_admin" class="danger" onclick="lockAdminTools()">Lock Admin Tools</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-admin">
+        <div class="grid2">
+          <div class="card">
+            <h3>Admin Tools (Headless API)</h3>
+            <div id="admin_panel_hint" class="hint">Các action này chạy qua API headless để dùng được trong Web App (không phụ thuộc server alert).</div>
+            <div class="btnrow">
+              <button id="btn_admin_lock_inline" class="danger" onclick="lockAdminTools()">Lock Admin Tools</button>
+            </div>
+            <div class="adminGrid">
+              <button id="btn_build_dashboard" class="primary" onclick="runAdminAction('apiBuildDashboard','btn_build_dashboard','toast_admin','Đang build Dashboard…')">Build Dashboard Sheet</button>
+              <button id="btn_apply_theme" class="blue" onclick="runAdminAction('apiApplyThemePro','btn_apply_theme','toast_admin','Đang apply theme…')">Apply Theme</button>
+              <button id="btn_upgrade_kpi" class="blue" onclick="runAdminAction('apiUpgradeKpiDailyStudio','btn_upgrade_kpi','toast_admin','Đang upgrade KPI_Daily…')">Upgrade KPI_Daily Studio</button>
+              <button id="btn_build_guide" class="blue" onclick="runAdminAction('apiBuildUserGuide','btn_build_guide','toast_admin','Đang build User Guide…')">Build User Guide</button>
+              <button id="btn_build_ops" class="blue" onclick="runAdminAction('apiBuildOperatingManual','btn_build_ops','toast_admin','Đang build Operating Manual…')">Build Operating Manual</button>
+              <button id="btn_sync_ops" class="blue" onclick="runAdminAction('apiSyncOperatingManual','btn_sync_ops','toast_admin','Đang sync Operating Manual…')">Sync Operating Manual</button>
+            </div>
+            <div class="btnrow">
+              <button id="btn_setup_reset" class="danger" onclick="runSafeReset()">Setup / Reset (Safe Backup)</button>
+            </div>
+            <div id="toast_admin"></div>
+          </div>
+          <div class="card">
+            <h3>Open Sheets / Reference</h3>
+            <div class="btnrow">
+              <button class="blue" onclick="openSpreadsheet()">Open Spreadsheet</button>
+              <button class="blue" onclick="openSheet('Operating_Manual')">Open Operating_Manual</button>
+              <button class="blue" onclick="openSheet('Operating_Log')">Open Operating_Log</button>
+              <button class="blue" onclick="openSheet('Deals')">Open Deals</button>
+              <button class="blue" onclick="openSheet('Tasks')">Open Tasks</button>
+            </div>
+            <div id="toast_admin_links"></div>
+          </div>
+        </div>
+      </section>
+      </main>
+    </div>
+    </div>
+
+    <?!= includeHtml_("UiSharedClientHelpers"); ?>
+    <script>
+      let BOOT = null;
+      let SHEET_LINKS = {};
+      let homeStatusState = null;
+      let videosPageState = { page: 1, pageSize: 20, totalPages: 1, total: 0 };
+      let kpiHistoryState = { page: 1, pageSize: 20, totalPages: 1, total: 0 };
+      let webPrefs = { adminUnlocked: false };
+      let webPolicy = { mode: "no_policy", configured: false, active_user_email: "", active_user_is_allowed: null, message: "" };
+      const busyMap = Object.create(null);
+      const tabs = Array.from(document.querySelectorAll(".tab"));
+      const panels = ["home","dashboard","videos","quick","video","kpi","review","settings","admin"].reduce((acc, k) => {
+        acc[k] = document.getElementById("panel-" + k);
+        return acc;
+      }, {});
+
+      tabs.forEach(t => t.addEventListener("click", () => activateTab(t.dataset.tab)));
+
+      function activateTab(key, opts){
+        const o = opts || {};
+        if (key === "admin" && !getEffectiveAdminUnlocked_()) {
+          toastInfo("toast_settings", "🔒 Admin Tools đang khóa. Mở tab Settings để Unlock trước.");
+          key = "settings";
+        }
+        if (!panels[key]) key = "home";
+        tabs.forEach(x => x.classList.toggle("active", x.dataset.tab === key));
+        Object.keys(panels).forEach(k => {
+          if (panels[k]) panels[k].classList.toggle("active", k === key);
+        });
+        if (!o.skipHashSync) {
+          try {
+            if (window.location.hash !== `#${key}`) history.replaceState(null, "", `#${key}`);
+          } catch (e) {}
+        }
+      }
+
+      function toast(id, kind, msg){
+        setToastKind_(id, kind || "", msg);
+      }
+
+      function tableStateRowHtml_(colspan, kind, title, detail){
+        const cls = kind === "error" ? "tableState tableState--error" : "tableState";
+        const safeTitle = escapeHtml(title || "");
+        const safeDetail = escapeHtml(detail || "");
+        return `<tr><td colspan="${Number(colspan || 1)}" class="${cls}"><strong>${safeTitle}</strong>${safeDetail ? `<div class="mini" style="margin-top:6px;">${safeDetail}</div>` : ""}</td></tr>`;
+      }
+      function setTableState_(tbodyId, colspan, kind, title, detail){
+        const el = document.getElementById(tbodyId);
+        if (!el) return;
+        el.innerHTML = tableStateRowHtml_(colspan, kind, title, detail);
+      }
+
+      function apiCall(fnName, args, onSuccess, onFailure){
+        let call = google.script.run
+          .withSuccessHandler(onSuccess || (()=>{}))
+          .withFailureHandler((e)=>{
+            const msg = (e && (e.message || (e.toString && e.toString()))) || "Unknown error";
+            if (onFailure) onFailure(msg, e);
+          });
+        const arr = Array.isArray(args) ? args : [];
+        call[fnName](...arr);
+      }
+
+      function initWebPrefs(){
+        try {
+          const raw = localStorage.getItem("growth_os_webapp_prefs");
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+              webPrefs.adminUnlocked = !!parsed.adminUnlocked;
+            }
+          }
+        } catch (e) {}
+        updateAdminUiState_();
+      }
+
+      function persistWebPrefs(){
+        try {
+          localStorage.setItem("growth_os_webapp_prefs", JSON.stringify(webPrefs));
+        } catch (e) {}
+      }
+
+      function getEffectiveAdminUnlocked_(){
+        if (webPolicy.mode === "allowed") return true;
+        if (webPolicy.mode === "denied") return false;
+        return !!webPrefs.adminUnlocked;
+      }
+
+      function updateAdminUiState_(){
+        const unlocked = getEffectiveAdminUnlocked_();
+        const adminTabs = [document.getElementById("tab_admin"), document.getElementById("tab_admin_mobile")].filter(Boolean);
+        const status = document.getElementById("admin_lock_status");
+        const hint = document.getElementById("admin_panel_hint");
+        const btnUnlock = document.getElementById("btn_unlock_admin");
+        const btnLock = document.getElementById("btn_lock_admin");
+        const btnLockInline = document.getElementById("btn_admin_lock_inline");
+
+        adminTabs.forEach((adminTab) => {
+          adminTab.classList.toggle("lockedTab", !unlocked);
+          if (adminTab.querySelector(".tag")) {
+            let label = unlocked ? "Admin" : "Locked";
+            if (webPolicy.mode === "allowed") label = "Policy";
+            if (webPolicy.mode === "denied") label = "Denied";
+            adminTab.querySelector(".tag").textContent = label;
+          }
+        });
+        if (status) {
+          if (webPolicy.mode === "allowed") {
+            status.innerHTML = `Admin Tools đang <b>mở</b> theo policy cho <b>${escapeHtml(webPolicy.active_user_email || "user")}</b>.`;
+          } else if (webPolicy.mode === "denied") {
+            status.innerHTML = `Admin Tools đang <b>khóa theo policy</b>. User hiện tại không có trong <code>admin_allowed_emails</code>.`;
+          } else if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+            status.innerHTML = "Policy đã cấu hình nhưng không đọc được email user trong deploy mode hiện tại. Bạn có thể unlock UI thủ công, nhưng <b>admin API có thể vẫn bị backend từ chối</b> (fail-closed).";
+          } else {
+            status.innerHTML = unlocked
+              ? "Admin Tools đang <b>mở khóa</b> trên trình duyệt này. Hãy khóa lại khi dùng xong."
+              : "Admin Tools đang <b>khóa</b> để tránh bấm nhầm. Đây là khóa UI (không phải security backend).";
+          }
+        }
+        if (hint) {
+          hint.innerHTML = unlocked
+            ? "Admin Tools đã mở. Các action này chạy qua API headless (không phụ thuộc server alert)."
+            : "Admin Tools đang khóa. Mở khóa từ tab Settings (hoặc được mở theo policy) để dùng action admin.";
+        }
+        const hardDenied = webPolicy.mode === "denied";
+        const policyGranted = webPolicy.mode === "allowed";
+        if (btnUnlock) btnUnlock.disabled = unlocked || hardDenied || policyGranted;
+        if (btnLock) btnLock.disabled = !unlocked || policyGranted;
+        if (btnLockInline) btnLockInline.disabled = !unlocked || policyGranted;
+      }
+
+      function unlockAdminTools(){
+        if (webPolicy.mode === "denied") {
+          return toastError("toast_settings", "❌ Admin Tools bị khóa theo policy (admin_allowed_emails).");
+        }
+        if (webPolicy.mode === "allowed") {
+          return toastInfo("toast_settings", "ℹ️ Admin Tools đã được mở theo policy.");
+        }
+        const ok = confirm("Mở khóa Admin Tools trên trình duyệt này? (UI gating only)");
+        if (!ok) return;
+        webPrefs.adminUnlocked = true;
+        persistWebPrefs();
+        updateAdminUiState_();
+        if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+          return toastInfo("toast_settings", "⚠️ Đã mở khóa UI Admin Tools, nhưng backend có thể vẫn từ chối admin APIs vì không đọc được email user.");
+        }
+        toastSuccess("toast_settings", "✅ Admin Tools unlocked (UI).");
+      }
+
+      function lockAdminTools(){
+        if (webPolicy.mode === "allowed") {
+          return toastInfo("toast_settings", "ℹ️ Admin Tools đang được mở theo policy, không thể khóa bằng UI local.");
+        }
+        webPrefs.adminUnlocked = false;
+        persistWebPrefs();
+        updateAdminUiState_();
+        if (panels.admin && panels.admin.classList.contains("active")) activateTab("home");
+        toastInfo("toast_settings", "🔒 Admin Tools locked.");
+      }
+
+      function openAdminTools(){
+        if (!getEffectiveAdminUnlocked_()) {
+          activateTab("settings");
+          let msg = "🔒 Admin Tools đang khóa. Unlock trong Settings trước.";
+          if (webPolicy.mode === "denied") {
+            msg = "🔒 Admin Tools bị khóa theo policy (admin_allowed_emails).";
+          } else if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+            msg = "⚠️ Policy admin đã cấu hình nhưng không đọc được email user. Bạn có thể unlock UI để xem, nhưng admin APIs có thể bị backend từ chối.";
+          }
+          return toastInfo("toast_settings", msg);
+        }
+        activateTab("admin");
+      }
+
+      function todayStr(){
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      }
+
+      function reloadBootstrap(){
+        apiCall("apiGetWebAppBootstrap", [], (res)=>{
+          BOOT = res || null;
+          webPolicy = (BOOT && BOOT.admin_policy) || { mode: "no_policy", configured: false };
+          updateAdminUiState_();
+          const tz = res && res.settings ? res.settings.timezone : "";
+          document.getElementById("badge").textContent = tz || "Ready";
+          document.getElementById("boot_summary").innerHTML = BOOT && BOOT.spreadsheet
+            ? `<b>${escapeHtml(BOOT.spreadsheet.name || "")}</b>
+               <div class="mini">${escapeHtml(BOOT.spreadsheet.id || "")}</div>
+               <div class="mini">Admin policy: ${escapeHtml((webPolicy.mode || "no_policy"))}${webPolicy.active_user_email ? " • " + escapeHtml(webPolicy.active_user_email) : ""}</div>`
+            : "Không tải được bootstrap.";
+        }, (msg)=>{
+          document.getElementById("badge").textContent = "Bootstrap error";
+          toastError("toast_boot", `❌ Bootstrap failed: ${escapeHtml(msg)}`);
+        });
+
+        apiCall("apiGetSheetLinks", [], (res)=>{
+          SHEET_LINKS = (res && res.sheets) || {};
+        });
+      }
+
+      function openSpreadsheet(){
+        if (BOOT && BOOT.spreadsheet && BOOT.spreadsheet.url) return window.open(BOOT.spreadsheet.url, "_blank");
+        toastError("toast_links", "❌ Chưa có bootstrap data. Bấm Reload Bootstrap.");
+      }
+      function openSheet(name){
+        const url = SHEET_LINKS[name];
+        if (!url) return toastError("toast_links", `❌ Không tìm thấy sheet: ${escapeHtml(name)}`);
+        window.open(url, "_blank");
+        toastInfo("toast_links", `✅ Đã mở sheet: ${escapeHtml(name)}`);
+      }
+
+      function initHashRouting_(){
+        let key = "";
+        try { key = String(window.location.hash || "").replace(/^#/, "").trim(); } catch (e) {}
+        if (key && panels[key]) {
+          activateTab(key, { skipHashSync: true });
+        } else {
+          activateTab("home", { skipHashSync: true });
+        }
+        window.addEventListener("hashchange", () => {
+          const next = String(window.location.hash || "").replace(/^#/, "").trim();
+          if (next && panels[next]) activateTab(next, { skipHashSync: true });
+        });
+      }
+
+      function applySettingsToUI(s){
+        const settings = s || {};
+        document.getElementById("badge").textContent = (settings.timezone ? settings.timezone : document.getElementById("badge").textContent);
+        document.getElementById("set_timezone").value = settings.timezone ?? "";
+        document.getElementById("set_target_podcast").value = settings.podcast_target_per_week ?? 14;
+        document.getElementById("set_target_empathy").value = settings.empathy_target_per_week ?? 6;
+        document.getElementById("set_default_platforms").value = settings.default_platforms ?? "";
+      }
+      function loadSettingsForm(){
+        apiCall("apiGetSettings", [], (s)=>applySettingsToUI(s || {}), (msg)=>toastError("toast_settings", `❌ ${escapeHtml(msg)}`));
+      }
+      function saveBasicSettings(){
+        if (!startBusy("saveBasicSettings", "btn_save_settings_basic", "Saving...")) return;
+        const payload = {
+          timezone: document.getElementById("set_timezone").value.trim(),
+          podcast_target_per_week: document.getElementById("set_target_podcast").value,
+          empathy_target_per_week: document.getElementById("set_target_empathy").value,
+          default_platforms: document.getElementById("set_default_platforms").value.trim(),
+        };
+        if (!payload.timezone) {
+          endBusy("saveBasicSettings", "btn_save_settings_basic");
+          return toastError("toast_settings", "❌ Timezone is required.");
+        }
+        apiCall("apiUpdateBasicSettings", [payload], (res)=>{
+          endBusy("saveBasicSettings", "btn_save_settings_basic");
+          applySettingsToUI((res && res.settings) || {});
+          refreshHomeStatus();
+          toastSuccess("toast_settings", "✅ Settings saved.");
+        }, (msg)=>{
+          endBusy("saveBasicSettings", "btn_save_settings_basic");
+          toastError("toast_settings", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+
+      function addIdea(){
+        if (!startBusy("addIdea", "btn_add_idea", "Adding...")) return;
+        const payload = {
+          channel: document.getElementById("idea_channel").value,
+          topic: document.getElementById("idea_topic").value.trim(),
+          hook: document.getElementById("idea_hook").value.trim(),
+          notes: document.getElementById("idea_notes").value.trim(),
+          priority: document.getElementById("idea_priority").value,
+          source_link: document.getElementById("idea_link").value.trim(),
+          tags: document.getElementById("idea_tags").value.trim(),
+        };
+        apiCall("apiAddIdea", [payload], (res)=>{
+          endBusy("addIdea", "btn_add_idea");
+          toastSuccess("toast_quick", `✅ Idea added: ${escapeHtml(res.id || "")}`);
+          clearIdea();
+        }, (msg)=>{
+          endBusy("addIdea", "btn_add_idea");
+          toastError("toast_quick", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+      function clearIdea(){
+        ["idea_topic","idea_hook","idea_notes","idea_link","idea_tags"].forEach(id => document.getElementById(id).value = "");
+        document.getElementById("idea_priority").value = 3;
+      }
+
+      function addVideo(){
+        if (!startBusy("addVideo", "btn_add_video", "Adding...")) return;
+        const payload = {
+          date_posted: document.getElementById("vid_date").value,
+          channel: document.getElementById("vid_channel").value,
+          platform: document.getElementById("vid_platform").value,
+          title: document.getElementById("vid_title").value.trim(),
+          hook_style: document.getElementById("vid_hook_style").value,
+          duration_sec: document.getElementById("vid_duration").value,
+          link: document.getElementById("vid_link").value.trim(),
+          views: document.getElementById("vid_views").value,
+          avg_watch_sec: document.getElementById("vid_watch").value,
+          retention_1_3: document.getElementById("vid_ret").value,
+          rpm_or_reward_usd: document.getElementById("vid_rpm").value,
+          revenue_usd: document.getElementById("vid_rev").value,
+          notes: document.getElementById("vid_notes").value.trim(),
+        };
+        apiCall("apiAddVideo", [payload], (res)=>{
+          endBusy("addVideo", "btn_add_video");
+          refreshHomeStatus();
+          toastSuccess("toast_video", `✅ Đã thêm video: ${escapeHtml(res.id || "")} • ${escapeHtml(res.week_key || "")}`);
+          clearVideo();
+        }, (msg)=>{
+          endBusy("addVideo", "btn_add_video");
+          toastError("toast_video", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+      function clearVideo(){
+        ["vid_title","vid_link","vid_notes"].forEach(id=>document.getElementById(id).value = "");
+        ["vid_views","vid_watch","vid_ret","vid_rpm","vid_rev"].forEach(id=>document.getElementById(id).value = 0);
+        document.getElementById("vid_duration").value = 30;
+      }
+
+      function addKpi(){
+        if (!startBusy("addKpi", "btn_add_kpi", "Saving...")) return;
+        const payload = {
+          date: document.getElementById("kpi_date").value,
+          videos_posted: document.getElementById("kpi_videos").value,
+          deep_work_hours: document.getElementById("kpi_deep").value,
+          podcast_posts: document.getElementById("kpi_pod").value,
+          empathy_posts: document.getElementById("kpi_emp").value,
+          total_views: document.getElementById("kpi_views").value,
+          median_views: document.getElementById("kpi_median").value,
+          avg_watch_sec: document.getElementById("kpi_watch").value,
+          retention_1_3: document.getElementById("kpi_ret").value,
+          revenue_usd: document.getElementById("kpi_rev").value,
+          dopamine_breach: document.getElementById("kpi_breach").value,
+          notes: document.getElementById("kpi_notes").value.trim(),
+        };
+        apiCall("apiAddKpiDaily", [payload], (res)=>{
+          endBusy("addKpi", "btn_add_kpi");
+          refreshKpiStats();
+          refreshHomeStatus();
+          fetchKpiHistoryPage_({ page: 1, silent: true });
+          const actionText = res.mode === "updated" ? "Đã cập nhật KPI" : "Đã log KPI";
+          toastSuccess("toast_kpi", `✅ ${actionText} • ${escapeHtml(res.week_key || "")}`);
+        }, (msg)=>{
+          endBusy("addKpi", "btn_add_kpi");
+          toastError("toast_kpi", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+      function clearKpi(){
+        ["kpi_videos","kpi_deep","kpi_pod","kpi_emp","kpi_views","kpi_median","kpi_watch","kpi_ret","kpi_rev"].forEach(id=>document.getElementById(id).value = 0);
+        document.getElementById("kpi_breach").value = "no";
+        document.getElementById("kpi_notes").value = "";
+      }
+      function refreshKpiStats(){
+        apiCall("apiKpiSidebarStats", [], (res)=>{
+          document.getElementById("stat_log").textContent = `${res.log_streak} day(s)`;
+          document.getElementById("stat_nobr").textContent = `${res.nobreach_streak} day(s)`;
+          document.getElementById("stat_deep").textContent = `${Number(res.week_deep_hours || 0).toFixed(1)}`;
+          document.getElementById("stat_br").textContent = `${res.week_breaches} (logs: ${res.week_logs})`;
+        });
+      }
+      function autofillKpiFromVideos(){
+        const date = document.getElementById("kpi_date").value;
+        if (!date) return;
+        apiCall("apiKpiAutofillByDate", [date], (res)=>{
+          document.getElementById("kpi_views").value = res.total_views ?? 0;
+          document.getElementById("kpi_median").value = res.median_views ?? 0;
+          document.getElementById("kpi_watch").value = res.avg_watch_sec ?? 0;
+          document.getElementById("kpi_ret").value = res.retention_1_3 ?? 0;
+          document.getElementById("kpi_rev").value = res.revenue_usd ?? 0;
+          if ((res.video_count ?? 0) > 0) toastInfo("toast_kpi", `🧠 Autofill: ${res.video_count} video(s) • ${escapeHtml(res.date || "")}`);
+        }, (msg)=>toastError("toast_kpi", `❌ Autofill failed: ${escapeHtml(msg)}`));
+      }
+
+      function runWeekly(){
+        runWeeklyRequest_("runWeekly","btn_run_weekly","toast_review");
+      }
+      function runWeeklyFromHome(){
+        runWeeklyRequest_("runWeeklyHome","btn_home_weekly","toast_home");
+      }
+      function runWeeklyRequest_(busyKey, btnId, toastId){
+        if (!startBusy(busyKey, btnId, "Building...")) return;
+        const key = document.getElementById("wk_key").value.trim();
+        apiCall("apiRunWeeklyReview", [key], (res)=>{
+          endBusy(busyKey, btnId);
+          refreshHomeStatus();
+          refreshWeeklySummary(true);
+          const safe = res || {};
+          let msg = `✅ Weekly updated: ${escapeHtml(safe.week_key || key || "(this week)")}`;
+          if (safe.targets && safe.progress) {
+            const totalTarget = Number(safe.targets.total_target_per_week || 0);
+            const pct = safe.progress.total_target_pct;
+            msg += ` • Posts ${safe.progress.videos_posted_total}/${totalTarget} (${pct==null?"n/a":pct+"%"})`;
+          }
+          toastSuccess(toastId, msg);
+        }, (msg)=>{
+          endBusy(busyKey, btnId);
+          toastError(toastId, `❌ ${escapeHtml(msg)}`);
+        });
+      }
+
+      function buildDashboardFromHome(){
+        if (!startBusy("buildDashboardHome","btn_home_dashboard","Building...")) return;
+        apiCall("apiBuildDashboard", [], ()=>{
+          endBusy("buildDashboardHome","btn_home_dashboard");
+          refreshHomeStatus();
+          refreshDashboardWebSummary();
+          toastSuccess("toast_home", "✅ Đã rebuild Dashboard Sheet.");
+        }, (msg)=>{
+          endBusy("buildDashboardHome","btn_home_dashboard");
+          toastError("toast_home", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+
+      function renderWeeklySummary_(res){
+        const r = res || {};
+        const s = r.summary || {};
+        const t = r.targets || {};
+        const p = r.progress || {};
+        const meta = document.getElementById("weekly_meta_line");
+        const cards = document.getElementById("weekly_summary_cards");
+        const wins = document.getElementById("weekly_text_wins");
+        const probs = document.getElementById("weekly_text_problems");
+        const next = document.getElementById("weekly_text_next");
+
+        if (meta) {
+          meta.innerHTML = [
+            `<span class="softBadge">${escapeHtml(r.week_key || "N/A")}</span>`,
+            `<span class="softBadge">${escapeHtml((s.week_start || "") + (s.week_start ? " → " : "") + (s.week_end || ""))}</span>`,
+            (r.built ? `<span class="softBadge good">Weekly_Review: built</span>` : `<span class="softBadge warn">Weekly_Review: chưa build</span>`)
+          ].join("");
+        }
+
+        if (cards) {
+          cards.innerHTML = [
+            { label: "Posts", value: Number(s.videos_posted_total || 0), sub: `Target ${Number(t.total_target_per_week || 0)} • ${(p.total_target_pct == null ? "n/a" : p.total_target_pct + "%")}` },
+            { label: "Views", value: formatNum_(s.total_views || 0), sub: `Median ${formatNum_(s.median_views || 0)}` },
+            { label: "Revenue", value: formatMoney_(s.revenue_usd || 0), sub: `Avg watch ${Number(s.avg_watch_sec || 0).toFixed(1)}s` },
+            { label: "Retention 1–3s", value: `${Number(s.avg_retention_1_3 || 0).toFixed(1)}%`, sub: `Podcast ${Number(s.podcast_posts || 0)}/${Number(t.podcast_target_per_week || 0)} • Empathy ${Number(s.empathy_posts || 0)}/${Number(t.empathy_target_per_week || 0)}` },
+          ].map(c => `
+            <div class="statCard">
+              <div class="statLabel">${escapeHtml(c.label)}</div>
+              <div class="statValue">${escapeHtml(String(c.value))}</div>
+              <div class="statSub">${escapeHtml(c.sub)}</div>
+            </div>
+          `).join("");
+        }
+
+        if (wins) wins.textContent = (s.wins || "").trim() || "Chưa có nội dung. Mở sheet Weekly_Review để ghi wins.";
+        if (probs) probs.textContent = (s.problems || "").trim() || "Chưa có nội dung. Mở sheet Weekly_Review để ghi problems.";
+        if (next) next.textContent = (s.next_actions || "").trim() || "Chưa có nội dung. Mở sheet Weekly_Review để ghi next actions.";
+      }
+
+      function refreshWeeklySummary(silent){
+        if (!silent) {
+          if (!startBusy("weeklySummaryRefresh", "btn_weekly_summary_refresh", "Đang tải...")) return;
+          const meta = document.getElementById("weekly_meta_line");
+          if (meta) meta.innerHTML = `<span class="softBadge">Đang tải weekly summary…</span>`;
+        }
+        apiCall("apiWeeklyCurrentSummary", [document.getElementById("wk_key").value.trim()], (res)=>{
+          if (!silent) endBusy("weeklySummaryRefresh", "btn_weekly_summary_refresh");
+          renderWeeklySummary_(res || {});
+          if (!silent) toastSuccess("toast_weekly_summary", "✅ Đã refresh Weekly Summary.");
+        }, (msg)=>{
+          if (!silent) endBusy("weeklySummaryRefresh", "btn_weekly_summary_refresh");
+          const meta = document.getElementById("weekly_meta_line");
+          if (meta) meta.innerHTML = `<span class="softBadge bad">Lỗi tải Weekly Summary</span>`;
+          toastError("toast_weekly_summary", `❌ Weekly Summary failed: ${escapeHtml(msg)}`);
+        });
+      }
+
+      function formatNum_(n){
+        return Number(n || 0).toLocaleString();
+      }
+      function formatMoney_(n){
+        return `$${Number(n || 0).toFixed(2)}`;
+      }
+      function dashboardFreshnessBadgeHtml_(f){
+        const fresh = f || {};
+        if (fresh.status === "current_week") return `<span class="softBadge good">Dashboard sheet: current week</span>`;
+        if (fresh.status === "stale_week") return `<span class="softBadge warn">Dashboard sheet: stale week</span>`;
+        if (fresh.status === "never_built") return `<span class="softBadge bad">Dashboard sheet: chưa build</span>`;
+        return `<span class="softBadge">Dashboard sheet: unknown</span>`;
+      }
+      function renderDashboardWebSummary_(res){
+        const r = res || {};
+        const cards = r.cards || {};
+        const targets = r.targets || {};
+        const progress = r.progress || {};
+        const meta = document.getElementById("dash_meta_line");
+        const stats = document.getElementById("dash_stats_grid");
+        const topBody = document.getElementById("dash_top_videos_body");
+        const trendBody = document.getElementById("dash_trend_body");
+
+        if (meta) {
+          meta.innerHTML = `
+            <span class="softBadge">${escapeHtml(r.week_key || "N/A")}</span>
+            <span class="softBadge">${escapeHtml((r.week_start || "") + (r.week_start ? " → " : "") + (r.week_end || ""))}</span>
+            <span class="softBadge">Target posts: ${Number(targets.total_target_per_week || 0)}</span>
+            ${dashboardFreshnessBadgeHtml_(r.dashboard_freshness)}
+            ${(r.dashboard_freshness && r.dashboard_freshness.built_at_display) ? `<span class="softBadge">${escapeHtml(r.dashboard_freshness.built_at_display)}</span>` : ""}
+          `;
+        }
+
+        if (stats) {
+          stats.innerHTML = [
+            { label:"Posts (week)", value: formatNum_(cards.posts_week), sub: `Target ${Number(targets.total_target_per_week || 0)}/wk • ${(progress.posts_pct == null ? "n/a" : progress.posts_pct + "%")}` },
+            { label:"Views (week)", value: formatNum_(cards.views_week), sub: "Tổng views từ Videos" },
+            { label:"Revenue (week)", value: formatMoney_(cards.revenue_week), sub: "Tổng revenue_usd" },
+            { label:"Deep Work (hrs)", value: Number(cards.deep_work_hours || 0).toFixed(1), sub: `Podcast ${Number(progress.podcast_posts||0)}/${Number(targets.podcast_target_per_week||0)} • Empathy ${Number(progress.empathy_posts||0)}/${Number(targets.empathy_target_per_week||0)}` },
+            { label:"Dopamine Breaches", value: formatNum_(cards.breaches_week), sub: "Count KPI_Daily = yes" },
+            { label:"Target Progress", value: `${progress.posts_pct == null ? 0 : Number(progress.posts_pct)}%`, sub: `Posts tuần này / total target` },
+          ].map(c => `
+            <div class="statCard">
+              <div class="statLabel">${escapeHtml(c.label)}</div>
+              <div class="statValue">${escapeHtml(c.value)}</div>
+              <div class="statSub">${escapeHtml(c.sub)}</div>
+            </div>
+          `).join("");
+        }
+
+        if (topBody) {
+          const rows = Array.isArray(r.top_videos) ? r.top_videos : [];
+          topBody.innerHTML = rows.length ? rows.map(v => `
+            <tr>
+              <td class="numCell">${Number(v.rank || 0)}</td>
+              <td class="titleCell" title="${escapeHtml(v.title || "")}">${escapeHtml(v.title || "")}</td>
+              <td>${escapeHtml(v.channel || "")}</td>
+              <td>${escapeHtml(v.platform || "")}</td>
+              <td class="numCell">${formatNum_(v.views)}</td>
+              <td class="numCell">${Number(v.retention_1_3 || 0)}%</td>
+            </tr>
+          `).join("") : `<tr><td colspan="6" class="mutedCell">Không có video trong tuần này.</td></tr>`;
+        }
+
+        if (trendBody) {
+          const rows = Array.isArray(r.weekly_trend) ? r.weekly_trend : [];
+          trendBody.innerHTML = rows.length ? rows.map(t => `
+            <tr>
+              <td class="mutedCell">${escapeHtml(t.date || "")}</td>
+              <td class="numCell">${formatNum_(t.videos_posted)}</td>
+              <td class="numCell">${Number(t.deep_work_hours || 0).toFixed(1)}</td>
+              <td class="numCell">${formatNum_(t.total_views)}</td>
+              <td class="numCell">${formatMoney_(t.revenue_usd)}</td>
+              <td class="centerCell">${String(t.dopamine_breach || "no").toLowerCase() === "yes" ? '<span class="chip orange" style="margin-left:0;">YES</span>' : '<span class="chip green" style="margin-left:0;">NO</span>'}</td>
+            </tr>
+          `).join("") : `<tr><td colspan="6" class="mutedCell">Không có dữ liệu KPI trong tuần này.</td></tr>`;
+        }
+      }
+      function refreshDashboardWebSummary(){
+        if (!startBusy("dashboardWebSummary","btn_dash_refresh","Đang tải...")) return;
+        setTableState_("dash_top_videos_body", 6, "loading", "Đang tải top videos…");
+        setTableState_("dash_trend_body", 6, "loading", "Đang tải weekly trend…");
+        apiCall("apiDashboardWebSummary", [], (res)=>{
+          endBusy("dashboardWebSummary","btn_dash_refresh");
+          renderDashboardWebSummary_(res || {});
+          toastSuccess("toast_dashboard", "✅ Đã refresh dashboard web summary.");
+        }, (msg)=>{
+          endBusy("dashboardWebSummary","btn_dash_refresh");
+          setTableState_("dash_top_videos_body", 6, "error", "Không tải được top videos", msg);
+          setTableState_("dash_trend_body", 6, "error", "Không tải được weekly trend", msg);
+          toastError("toast_dashboard", `❌ Dashboard summary failed: ${escapeHtml(msg)}`);
+        });
+      }
+      function buildDashboardFromDashboardPage(){
+        if (!startBusy("buildDashFromPage","btn_dash_build_sheet","Building...")) return;
+        apiCall("apiBuildDashboard", [], ()=>{
+          endBusy("buildDashFromPage","btn_dash_build_sheet");
+          refreshHomeStatus();
+          apiCall("apiDashboardWebSummary", [], (res)=>renderDashboardWebSummary_(res || {}));
+          toastSuccess("toast_dashboard", "✅ Đã build Dashboard Sheet + refresh summary.");
+        }, (msg)=>{
+          endBusy("buildDashFromPage","btn_dash_build_sheet");
+          toastError("toast_dashboard", `❌ Build Dashboard Sheet failed: ${escapeHtml(msg)}`);
+        });
+      }
+
+      function defaultVideosDateRange_(){
+        const to = new Date();
+        const from = new Date();
+        from.setDate(from.getDate() - 6);
+        return { from: todayStrFromDate_(from), to: todayStrFromDate_(to) };
+      }
+      function todayStrFromDate_(d){
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      }
+      function initVideosFilters(){
+        const rng = defaultVideosDateRange_();
+        const fromEl = document.getElementById("videos_date_from");
+        const toEl = document.getElementById("videos_date_to");
+        if (fromEl && !fromEl.value) fromEl.value = rng.from;
+        if (toEl && !toEl.value) toEl.value = rng.to;
+        const sortBy = document.getElementById("videos_sort_by");
+        const sortDir = document.getElementById("videos_sort_dir");
+        const pageSize = document.getElementById("videos_page_size");
+        if (sortBy && !sortBy.value) sortBy.value = "date_posted";
+        if (sortDir && !sortDir.value) sortDir.value = "desc";
+        if (pageSize && !pageSize.value) pageSize.value = "20";
+      }
+      function getVideosQuery_(overrides){
+        const o = overrides || {};
+        return {
+          page: o.page != null ? o.page : (videosPageState.page || 1),
+          pageSize: o.pageSize != null ? o.pageSize : Number(document.getElementById("videos_page_size")?.value || videosPageState.pageSize || 20),
+          dateFrom: document.getElementById("videos_date_from")?.value || "",
+          dateTo: document.getElementById("videos_date_to")?.value || "",
+          channel: document.getElementById("videos_channel")?.value || "",
+          platform: document.getElementById("videos_platform")?.value || "",
+          search: document.getElementById("videos_search")?.value || "",
+          sortBy: document.getElementById("videos_sort_by")?.value || "date_posted",
+          sortDir: document.getElementById("videos_sort_dir")?.value || "desc",
+        };
+      }
+      function renderVideosPage_(res){
+        const r = res || {};
+        const items = Array.isArray(r.items) ? r.items : [];
+        videosPageState.page = Number(r.page || 1);
+        videosPageState.pageSize = Number(r.pageSize || 20);
+        videosPageState.totalPages = Number(r.totalPages || 1);
+        videosPageState.total = Number(r.total || 0);
+        const meta = document.getElementById("videos_meta_line");
+        const body = document.getElementById("videos_table_body");
+        const pager = document.getElementById("videos_pager_info");
+        const prevBtn = document.getElementById("btn_videos_prev");
+        const nextBtn = document.getElementById("btn_videos_next");
+
+        if (meta) {
+          const stats = r.stats || {};
+          const f = r.filtersEcho || {};
+          const chips = [
+            `<span class="softBadge">${videosPageState.total} row(s)</span>`,
+            `<span class="softBadge">Views: ${formatNum_(stats.filtered_views || 0)}</span>`,
+            `<span class="softBadge">Revenue: ${formatMoney_(stats.filtered_revenue_usd || 0)}</span>`,
+          ];
+          if (f.dateFrom || f.dateTo) chips.push(`<span class="softBadge">${escapeHtml((f.dateFrom||"…") + " → " + (f.dateTo||"…"))}</span>`);
+          meta.innerHTML = chips.join("");
+        }
+
+        if (body) {
+          body.innerHTML = items.length ? items.map((v) => `
+            <tr>
+              <td class="mutedCell">${escapeHtml(v.date_posted || "")}</td>
+              <td class="titleCell" title="${escapeHtml(v.title || "")}">${escapeHtml(v.title || "")}<div class="mini">${escapeHtml(v.video_id || "")}</div></td>
+              <td>${escapeHtml(v.channel || "")}</td>
+              <td>${escapeHtml(v.platform || "")}</td>
+              <td class="numCell">${formatNum_(v.views)}</td>
+              <td class="numCell">${Number(v.retention_1_3 || 0)}%</td>
+              <td class="numCell">${Number(v.avg_watch_sec || 0)}</td>
+              <td class="numCell">${formatMoney_(v.revenue_usd)}</td>
+              <td>
+                ${v.link ? `<a class="linkBtn" href="${escapeHtml(v.link)}" target="_blank" rel="noopener">Open Link</a>` : `<span class="mini mutedCell">No link</span>`}
+              </td>
+            </tr>
+          `).join("") : `<tr><td colspan="9" class="mutedCell">Không có dữ liệu theo filter hiện tại.</td></tr>`;
+        }
+
+        if (pager) {
+          pager.textContent = `Page ${videosPageState.page} / ${videosPageState.totalPages} • ${videosPageState.total} row(s)`;
+        }
+        if (prevBtn) prevBtn.disabled = videosPageState.page <= 1;
+        if (nextBtn) nextBtn.disabled = videosPageState.page >= videosPageState.totalPages;
+      }
+      function fetchVideosPage_(opts){
+        const btnId = (opts && opts.btnId) || "";
+        const busyKey = (opts && opts.busyKey) || "";
+        if (busyKey && btnId) {
+          if (!startBusy(busyKey, btnId, (opts && opts.busyText) || "Loading...")) return;
+        }
+        const query = getVideosQuery_({ page: (opts && opts.page) });
+        apiCall("apiListVideosPage", [query], (res)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          renderVideosPage_(res || {});
+          if (!(opts && opts.silent)) toastSuccess("toast_videos", "✅ Đã tải danh sách video.");
+        }, (msg)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          setTableState_("videos_table_body", 9, "error", "Không tải được danh sách video", msg);
+          toastError("toast_videos", `❌ Tải danh sách video thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function refreshVideosPage(){
+        fetchVideosPage_({ page: videosPageState.page || 1, btnId: "btn_videos_refresh", busyKey: "videosRefresh", busyText: "Đang tải..." });
+      }
+      function applyVideosFilters(){
+        videosPageState.page = 1;
+        videosPageState.pageSize = Number(document.getElementById("videos_page_size")?.value || 20);
+        fetchVideosPage_({ page: 1, silent: false });
+      }
+      function resetVideosFilters(){
+        const rng = defaultVideosDateRange_();
+        document.getElementById("videos_date_from").value = rng.from;
+        document.getElementById("videos_date_to").value = rng.to;
+        document.getElementById("videos_channel").value = "";
+        document.getElementById("videos_platform").value = "";
+        document.getElementById("videos_search").value = "";
+        document.getElementById("videos_sort_by").value = "date_posted";
+        document.getElementById("videos_sort_dir").value = "desc";
+        document.getElementById("videos_page_size").value = "20";
+        videosPageState.page = 1;
+        fetchVideosPage_({ page: 1, silent: false });
+      }
+      function changeVideosPage(delta){
+        const next = Math.max(1, Math.min(videosPageState.totalPages || 1, (videosPageState.page || 1) + Number(delta || 0)));
+        if (next === videosPageState.page) return;
+        fetchVideosPage_({ page: next, silent: false });
+      }
+
+      function initKpiHistoryFilters(){
+        const to = new Date();
+        const from = new Date();
+        from.setDate(from.getDate() - 13);
+        document.getElementById("kpi_hist_date_from").value = todayStrFromDate_(from);
+        document.getElementById("kpi_hist_date_to").value = todayStrFromDate_(to);
+        document.getElementById("kpi_hist_breach_only").value = "no";
+        document.getElementById("kpi_hist_sort_by").value = "date";
+        document.getElementById("kpi_hist_sort_dir").value = "desc";
+        document.getElementById("kpi_hist_page_size").value = "20";
+      }
+      function getKpiHistoryQuery_(overrides){
+        const o = overrides || {};
+        return {
+          page: o.page != null ? o.page : (kpiHistoryState.page || 1),
+          pageSize: o.pageSize != null ? o.pageSize : Number(document.getElementById("kpi_hist_page_size")?.value || kpiHistoryState.pageSize || 20),
+          dateFrom: document.getElementById("kpi_hist_date_from")?.value || "",
+          dateTo: document.getElementById("kpi_hist_date_to")?.value || "",
+          breachOnly: document.getElementById("kpi_hist_breach_only")?.value || "no",
+          sortBy: document.getElementById("kpi_hist_sort_by")?.value || "date",
+          sortDir: document.getElementById("kpi_hist_sort_dir")?.value || "desc",
+        };
+      }
+      function renderKpiHistoryPage_(res){
+        const r = res || {};
+        kpiHistoryState.page = Number(r.page || 1);
+        kpiHistoryState.pageSize = Number(r.pageSize || 20);
+        kpiHistoryState.totalPages = Number(r.totalPages || 1);
+        kpiHistoryState.total = Number(r.total || 0);
+
+        const meta = document.getElementById("kpi_hist_meta_line");
+        const body = document.getElementById("kpi_hist_table_body");
+        const pager = document.getElementById("kpi_hist_pager_info");
+        const prevBtn = document.getElementById("btn_kpi_hist_prev");
+        const nextBtn = document.getElementById("btn_kpi_hist_next");
+        const sum = r.summary || {};
+        const rows = Array.isArray(r.items) ? r.items : [];
+
+        if (meta) {
+          const chips = [
+            `<span class="softBadge">${Number(sum.logs || 0)} log(s)</span>`,
+            `<span class="softBadge">Deep: ${Number(sum.deep_work_hours || 0).toFixed(1)}h</span>`,
+            `<span class="softBadge">Breaches: ${Number(sum.breaches || 0)}</span>`,
+            `<span class="softBadge">Videos: ${formatNum_(sum.videos_posted || 0)}</span>`,
+            `<span class="softBadge">Views: ${formatNum_(sum.total_views || 0)}</span>`,
+            `<span class="softBadge">Revenue: ${formatMoney_(sum.revenue_usd || 0)}</span>`,
+            `<span class="softBadge">Avg Ret: ${Number(sum.avg_retention_1_3 || 0)}%</span>`,
+          ];
+          meta.innerHTML = chips.join("");
+        }
+
+        if (body) {
+          body.innerHTML = rows.length ? rows.map((k) => `
+            <tr>
+              <td class="mutedCell">${escapeHtml(k.date || "")}<div class="mini">${escapeHtml(k.week_key || "")}</div></td>
+              <td class="numCell">${formatNum_(k.videos_posted)}</td>
+              <td class="numCell">${Number(k.deep_work_hours || 0).toFixed(1)}</td>
+              <td class="numCell">${formatNum_(k.podcast_posts)}</td>
+              <td class="numCell">${formatNum_(k.empathy_posts)}</td>
+              <td class="numCell">${formatNum_(k.total_views)}</td>
+              <td class="numCell">${formatMoney_(k.revenue_usd)}</td>
+              <td class="numCell">${Number(k.retention_1_3 || 0)}%</td>
+              <td class="centerCell">${k.dopamine_breach === "yes" ? '<span class="chip orange" style="margin-left:0;">YES</span>' : '<span class="chip green" style="margin-left:0;">NO</span>'}</td>
+              <td class="titleCell" title="${escapeHtml(k.notes || "")}">${escapeHtml(k.notes || "")}</td>
+            </tr>
+          `).join("") : `<tr><td colspan="10" class="mutedCell">Không có KPI logs theo filter hiện tại.</td></tr>`;
+        }
+
+        if (pager) pager.textContent = `Page ${kpiHistoryState.page} / ${kpiHistoryState.totalPages} • ${kpiHistoryState.total} row(s)`;
+        if (prevBtn) prevBtn.disabled = kpiHistoryState.page <= 1;
+        if (nextBtn) nextBtn.disabled = kpiHistoryState.page >= kpiHistoryState.totalPages;
+      }
+      function fetchKpiHistoryPage_(opts){
+        const btnId = (opts && opts.btnId) || "";
+        const busyKey = (opts && opts.busyKey) || "";
+        if (busyKey && btnId) {
+          if (!startBusy(busyKey, btnId, (opts && opts.busyText) || "Loading...")) return;
+        }
+        const query = getKpiHistoryQuery_({ page: (opts && opts.page) });
+        apiCall("apiListKpiDailyPage", [query], (res)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          renderKpiHistoryPage_(res || {});
+          if (!(opts && opts.silent)) toastSuccess("toast_kpi_hist", "✅ Đã tải lịch sử KPI.");
+        }, (msg)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          setTableState_("kpi_hist_table_body", 10, "error", "Không tải được KPI history", msg);
+          toastError("toast_kpi_hist", `❌ Tải KPI history thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function refreshKpiHistoryPage(){
+        fetchKpiHistoryPage_({ page: kpiHistoryState.page || 1, btnId: "btn_kpi_hist_refresh", busyKey: "kpiHistRefresh", busyText: "Đang tải..." });
+      }
+      function applyKpiHistoryFilters(){
+        kpiHistoryState.page = 1;
+        kpiHistoryState.pageSize = Number(document.getElementById("kpi_hist_page_size")?.value || 20);
+        fetchKpiHistoryPage_({ page: 1, silent: false });
+      }
+      function resetKpiHistoryFilters(){
+        initKpiHistoryFilters();
+        kpiHistoryState.page = 1;
+        fetchKpiHistoryPage_({ page: 1, silent: false });
+      }
+      function changeKpiHistoryPage(delta){
+        const next = Math.max(1, Math.min(kpiHistoryState.totalPages || 1, (kpiHistoryState.page || 1) + Number(delta || 0)));
+        if (next === kpiHistoryState.page) return;
+        fetchKpiHistoryPage_({ page: next, silent: false });
+      }
+
+      function statusLineHtml(ok, title, detail){
+        const chip = ok ? `<span class="chip green">Done</span>` : `<span class="chip orange">Pending</span>`;
+        return `<b>${escapeHtml(title)}</b> ${chip}<div class="mini" style="margin-top:6px;">${escapeHtml(detail || "")}</div>`;
+      }
+      function checklistItemHtml(done, title, detail){
+        const cls = done ? "done" : "pending";
+        const chip = done ? `<span class="chip green">Done</span>` : `<span class="chip orange">Pending</span>`;
+        return `<div class="checkitem ${cls}"><b>${escapeHtml(title)}</b> ${chip}<div class="mini" style="margin-top:6px;">${escapeHtml(detail || "")}</div></div>`;
+      }
+      function progressLineHtml(label, value, target, pct){
+        const nValue = Number(value || 0), nTarget = Number(target || 0);
+        const rawPct = pct == null ? (nTarget > 0 ? Math.round((nValue / nTarget) * 100) : 0) : Number(pct || 0);
+        const safePct = Math.max(0, rawPct), width = Math.max(0, Math.min(100, safePct));
+        return `<div class="progressLine"><b>${escapeHtml(label)}</b> <span class="chip blue">${nValue}/${nTarget}</span> <span class="mini">${safePct}%</span><div class="bar"><i style="width:${width}%"></i></div></div>`;
+      }
+      function updateHomeChecklistAndCta_(r){
+        const data = r || {};
+        const checklist = document.getElementById("home_checklist_box");
+        const progressBox = document.getElementById("home_progress_box");
+        const dashFreshBox = document.getElementById("home_dashboard_freshness");
+        const ctaBtn = document.getElementById("btn_home_next_action");
+        const ctaText = document.getElementById("home_cta_text");
+        const ctaCard = document.getElementById("home_cta_card");
+
+        if (checklist) {
+          checklist.innerHTML = [
+            checklistItemHtml(!!data.today_video_logged, "Log video hôm nay", data.today_video_logged ? `Đã log ${Number(data.today_video_count||0)} video` : `Chưa log video cho ${data.today_date||""}`),
+            checklistItemHtml(!!data.today_kpi_logged, "Log KPI hôm nay", data.today_kpi_logged ? `Đã log KPI cho ${data.today_date||""}` : `Chưa log KPI cho ${data.today_date||""}`),
+            checklistItemHtml(!!data.weekly_review_built, "Build Weekly Review tuần này", data.weekly_review_built ? `Đã build ${data.this_week_key||""}` : `Chưa build ${data.this_week_key||""}`)
+          ].join("");
+        }
+        if (progressBox) {
+          const p = data.weekly_progress || {}, t = data.weekly_targets || {};
+          progressBox.innerHTML = [
+            progressLineHtml("Posts", p.videos_posted_total||0, t.total_target_per_week||0, p.total_target_pct),
+            progressLineHtml("Podcast", p.podcast_posts||0, t.podcast_target_per_week||0, null),
+            progressLineHtml("Empathy", p.empathy_posts||0, t.empathy_target_per_week||0, null)
+          ].join("");
+        }
+        if (dashFreshBox) {
+          const f = data.dashboard_freshness || {};
+          let ok = false, detail = "Chưa có thông tin build dashboard.";
+          if (f.status === "current_week") {
+            ok = true; detail = `Đã build cho ${f.built_week_key||data.this_week_key||""}${f.built_at_display ? " • " + f.built_at_display : ""}`;
+          } else if (f.status === "stale_week") {
+            detail = `Build gần nhất cho ${f.built_week_key||"week khác"}${f.built_at_display ? " • " + f.built_at_display : ""}.`;
+          } else if (f.status === "never_built") {
+            detail = "Chưa build Dashboard Sheet lần nào.";
+          }
+          dashFreshBox.innerHTML = statusLineHtml(ok, "Dashboard Sheet", detail);
+        }
+        if (!ctaBtn || !ctaText || !ctaCard) return;
+        ctaBtn.classList.remove("ctaPulse"); ctaCard.classList.remove("ctaPulse");
+        if (!data.today_video_logged) {
+          ctaBtn.textContent = "Mở Video Log"; ctaBtn.dataset.action = "tab:video";
+          ctaText.textContent = "Bạn chưa log video hôm nay. Hãy cập nhật Video Log trước.";
+          ctaBtn.classList.add("ctaPulse"); ctaCard.classList.add("ctaPulse"); return;
+        }
+        if (!data.today_kpi_logged) {
+          ctaBtn.textContent = "Mở Daily KPI"; ctaBtn.dataset.action = "tab:kpi";
+          ctaText.textContent = "Bạn đã log video nhưng chưa log KPI hôm nay.";
+          ctaBtn.classList.add("ctaPulse"); ctaCard.classList.add("ctaPulse"); return;
+        }
+        if (!data.weekly_review_built) {
+          ctaBtn.textContent = "Build Weekly Review"; ctaBtn.dataset.action = "weekly";
+          ctaText.textContent = `Tuần ${data.this_week_key||""} chưa build Weekly Review.`;
+          ctaBtn.classList.add("ctaPulse"); ctaCard.classList.add("ctaPulse"); return;
+        }
+        if (data.dashboard_freshness && data.dashboard_freshness.status !== "current_week") {
+          ctaBtn.textContent = "Build Dashboard Sheet"; ctaBtn.dataset.action = "dashboard";
+          ctaText.textContent = "Weekly Review đã có, nhưng Dashboard chưa fresh cho tuần hiện tại.";
+          ctaBtn.classList.add("ctaPulse"); ctaCard.classList.add("ctaPulse"); return;
+        }
+        ctaBtn.textContent = "Build Dashboard Sheet"; ctaBtn.dataset.action = "dashboard";
+        ctaText.textContent = "Các bước chính đã xong. Rebuild Dashboard để xem snapshot mới nhất.";
+      }
+      function syncHomeQuickActions_(r){
+        const weeklyBtn = document.getElementById("btn_home_weekly");
+        const dashboardBtn = document.getElementById("btn_home_dashboard");
+        if (weeklyBtn) weeklyBtn.classList.toggle("ctaPulse", !!r && !r.weekly_review_built);
+        if (dashboardBtn) dashboardBtn.classList.toggle("ctaPulse", !!r && ((r.weekly_review_built && r.today_kpi_logged) || (r.dashboard_freshness && r.dashboard_freshness.status !== "current_week")));
+      }
+      function runHomeNextAction(){
+        const btn = document.getElementById("btn_home_next_action");
+        const action = btn && btn.dataset ? String(btn.dataset.action || "") : "";
+        if (action === "weekly") return runWeeklyFromHome();
+        if (action === "dashboard") return buildDashboardFromHome();
+        if (action.startsWith("tab:")) return activateTab(action.split(":")[1]);
+      }
+      function refreshHomeStatus(done){
+        apiCall("apiHomeStatus", [], (res)=>{
+          const r = res || {};
+          homeStatusState = r;
+          updateHomeChecklistAndCta_(r);
+          syncHomeQuickActions_(r);
+          const v = document.getElementById("home_status_video");
+          const k = document.getElementById("home_status_kpi");
+          const w = document.getElementById("home_status_weekly");
+          if (v) v.innerHTML = statusLineHtml(!!r.today_video_logged, "Video hôm nay", r.today_video_logged ? `Đã log ${Number(r.today_video_count||0)} video cho ${r.today_date||""}` : `Chưa log video cho ${r.today_date||""}`);
+          if (k) k.innerHTML = statusLineHtml(!!r.today_kpi_logged, "KPI hôm nay", r.today_kpi_logged ? `Đã log cho ngày ${r.today_date||""}` : `Chưa log KPI cho ngày ${r.today_date||""}`);
+          if (w) w.innerHTML = statusLineHtml(!!r.weekly_review_built, "Weekly Review tuần này", r.weekly_review_built ? `Đã build cho ${r.this_week_key||""}` : `Chưa build cho ${r.this_week_key||""}`);
+          if (typeof done === "function") done();
+        }, (msg)=>{
+          const html = `<b>Status error</b><div class="mini" style="margin-top:6px;">${escapeHtml(msg)}</div>`;
+          ["home_status_video","home_status_kpi","home_status_weekly","home_dashboard_freshness"].forEach(id => {
+            const el = document.getElementById(id); if (el) el.innerHTML = html;
+          });
+          updateHomeChecklistAndCta_({});
+          if (typeof done === "function") done();
+        });
+      }
+      function refreshHomeStatusFromBtn(){
+        if (!startBusy("homeRefresh","btn_home_refresh","Đang tải...")) return;
+        refreshHomeStatus(() => endBusy("homeRefresh","btn_home_refresh"));
+      }
+
+      function runAdminAction(apiName, btnId, toastId, busyText){
+        if (!getEffectiveAdminUnlocked_()) {
+          activateTab("settings");
+          let msg = "🔒 Admin Tools đang khóa. Unlock trong Settings trước.";
+          if (webPolicy.mode === "denied") {
+            msg = "🔒 Admin Tools bị khóa theo policy (admin_allowed_emails).";
+          } else if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+            msg = "⚠️ Policy admin đã cấu hình nhưng không đọc được email user. UI có thể unlock, nhưng backend có thể từ chối admin APIs.";
+          }
+          return toastInfo("toast_settings", msg);
+        }
+        if (!startBusy("admin:"+btnId, btnId, busyText || "Working...")) return;
+        apiCall(apiName, [], (res)=>{
+          endBusy("admin:"+btnId, btnId);
+          if (apiName === "apiBuildDashboard") refreshHomeStatus();
+          const payload = res ? JSON.stringify(res) : "{}";
+          toastSuccess(toastId, `✅ ${escapeHtml(apiName)} OK <code>${escapeHtml(payload)}</code>`);
+        }, (msg)=>{
+          endBusy("admin:"+btnId, btnId);
+          toastError(toastId, `❌ ${escapeHtml(apiName)} failed: ${escapeHtml(msg)}`);
+        });
+      }
+      function runSafeReset(){
+        if (!getEffectiveAdminUnlocked_()) {
+          activateTab("settings");
+          let msg = "🔒 Admin Tools đang khóa. Unlock trong Settings trước.";
+          if (webPolicy.mode === "denied") {
+            msg = "🔒 Admin Tools bị khóa theo policy (admin_allowed_emails).";
+          } else if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+            msg = "⚠️ Policy admin đã cấu hình nhưng không đọc được email user. UI có thể unlock, nhưng backend có thể từ chối admin APIs.";
+          }
+          return toastInfo("toast_settings", msg);
+        }
+        const ok = confirm("Setup / Reset (Safe Backup) sẽ rebuild managed sheets và tạo backup tabs (BAK_...) trước.\n\nTiếp tục?");
+        if (!ok) return;
+        runAdminAction("apiSetupResetSafe", "btn_setup_reset", "toast_admin", "Đang reset...");
+      }
+
+      // KPI presets
+      function presetRest(){
+        document.getElementById("kpi_videos").value = 0;
+        document.getElementById("kpi_deep").value = 0;
+        document.getElementById("kpi_pod").value = 0;
+        document.getElementById("kpi_emp").value = 0;
+        document.getElementById("kpi_breach").value = "no";
+        if(!document.getElementById("kpi_notes").value.trim()) document.getElementById("kpi_notes").value = "Rest day. Minimal screen time.";
+        autofillKpiFromVideos();
+      }
+      function presetProduction(){
+        document.getElementById("kpi_videos").value = 2;
+        document.getElementById("kpi_deep").value = 4;
+        if (Number(document.getElementById("kpi_pod").value||0)===0 && Number(document.getElementById("kpi_emp").value||0)===0) {
+          document.getElementById("kpi_pod").value = 2; document.getElementById("kpi_emp").value = 0;
+        }
+        document.getElementById("kpi_breach").value = "no"; autofillKpiFromVideos();
+      }
+      function presetSprint(){
+        document.getElementById("kpi_videos").value = 3;
+        document.getElementById("kpi_deep").value = 6;
+        if (Number(document.getElementById("kpi_pod").value||0)===0 && Number(document.getElementById("kpi_emp").value||0)===0) {
+          document.getElementById("kpi_pod").value = 2; document.getElementById("kpi_emp").value = 1;
+        }
+        document.getElementById("kpi_breach").value = "no"; autofillKpiFromVideos();
+      }
+      function presetBreach(){
+        document.getElementById("kpi_breach").value = "yes";
+        if(!document.getElementById("kpi_notes").value.trim()) document.getElementById("kpi_notes").value = "Breach. Trigger: ___ | Fix tomorrow: ___";
+        autofillKpiFromVideos();
+      }
+
+      // init
+      document.getElementById("vid_date").value = todayStr();
+      document.getElementById("kpi_date").value = todayStr();
+      document.getElementById("kpi_date").addEventListener("change", autofillKpiFromVideos);
+      initVideosFilters();
+      initKpiHistoryFilters();
+      initWebPrefs();
+      initHashRouting_();
+      reloadBootstrap();
+      loadSettingsForm();
+      refreshKpiStats();
+      autofillKpiFromVideos();
+      refreshHomeStatus();
+      fetchVideosPage_({ page: 1, silent: true });
+      fetchKpiHistoryPage_({ page: 1, silent: true });
+      apiCall("apiDashboardWebSummary", [], (res)=>renderDashboardWebSummary_(res || {}), (msg)=>{
+        toastError("toast_dashboard", `❌ Dashboard summary failed: ${escapeHtml(msg)}`);
+      });
+      refreshWeeklySummary(true);
+    </script>
+  </body>
+</html>

@@ -12,6 +12,18 @@ function uiSyncOperatingManual() {
   syncOperatingManual_(true, true);
 }
 
+function apiBuildOperatingManual() {
+  enforceAdminApiAccess_();
+  buildOperatingManualSheet_(false, false);
+  return { ok: true };
+}
+
+function apiSyncOperatingManual() {
+  enforceAdminApiAccess_();
+  syncOperatingManual_(false, true);
+  return { ok: true };
+}
+
 function buildOperatingManualSheet_(activateAfterBuild, showAlert) {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(APP.SHEETS.OPERATING_MANUAL);

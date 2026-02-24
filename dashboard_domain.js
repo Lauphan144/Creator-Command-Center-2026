@@ -1,6 +1,7 @@
 /** Dashboard domain (P2 phase 2 split) */
 
-function uiBuildDashboard() {
+function uiBuildDashboard(showAlert) {
+  const shouldAlert = showAlert !== false;
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName("Dashboard");
   if (!sh) sh = ss.insertSheet("Dashboard");
@@ -224,7 +225,123 @@ function uiBuildDashboard() {
     week_key: weekKey,
   });
 
-  SpreadsheetApp.getUi().alert("Dashboard v2 built ✅");
+  if (shouldAlert) SpreadsheetApp.getUi().alert("Dashboard v2 built ✅");
+  return { ok: true, week_key: weekKey, posts, revenue_usd: revenue, views, deep_work_hours: deep };
+}
+
+function apiBuildDashboard() {
+  enforceAdminApiAccess_();
+  return uiBuildDashboard(false);
+}
+
+function apiDashboardWebSummary(weekKeyInput) {
+  const weekKey = String(weekKeyInput || "").trim() || isoWeekKey_(new Date());
+  const weekRange = isoWeekRangeFromKey_(weekKey);
+  const targets = getWeeklyTargets_();
+
+  const vids = readTableRows_(APP.SHEETS.VIDEOS, {
+    requiredHeaders: ["week_key"],
+    selectHeaders: ["week_key", "date_posted", "channel", "title", "platform", "views", "retention_1_3", "revenue_usd", "avg_watch_sec"],
+    whereEquals: { week_key: weekKey },
+  });
+  const kpis = readTableRows_(APP.SHEETS.KPI_DAILY, {
+    requiredHeaders: ["date", "week_key"],
+    selectHeaders: ["date", "week_key", "deep_work_hours", "dopamine_breach", "videos_posted", "total_views", "revenue_usd"],
+    whereEquals: { week_key: weekKey },
+  });
+
+  const posts = vids.length;
+  const podcastPosts = vids.filter(v => String(v.channel || "") === "Podcast").length;
+  const empathyPosts = vids.filter(v => String(v.channel || "") === "EmpathyLab").length;
+  const views = sum_(vids.map(v => Number(v.views || 0)));
+  const revenue = sum_(vids.map(v => Number(v.revenue_usd || 0)));
+  const deep = sum_(kpis.map(k => Number(k.deep_work_hours || 0)));
+  const breaches = kpis.filter(k => String(k.dopamine_breach || "").toLowerCase() === "yes").length;
+
+  const totalTarget = Number(targets.total_target_per_week || 0);
+  const postsPct = totalTarget > 0 ? Math.round((posts / totalTarget) * 100) : null;
+  const podcastPct = Number(targets.podcast_target_per_week || 0) > 0
+    ? Math.round((podcastPosts / Number(targets.podcast_target_per_week || 0)) * 100)
+    : null;
+  const empathyPct = Number(targets.empathy_target_per_week || 0) > 0
+    ? Math.round((empathyPosts / Number(targets.empathy_target_per_week || 0)) * 100)
+    : null;
+
+  const topVideos = vids
+    .slice()
+    .sort((a, b) => Number(b.views || 0) - Number(a.views || 0))
+    .slice(0, 10)
+    .map((v, idx) => ({
+      rank: idx + 1,
+      title: String(v.title || ""),
+      channel: String(v.channel || ""),
+      platform: String(v.platform || ""),
+      views: Number(v.views || 0),
+      retention_1_3: Number(v.retention_1_3 || 0),
+      avg_watch_sec: Number(v.avg_watch_sec || 0),
+      revenue_usd: Number(v.revenue_usd || 0),
+      date_posted: v.date_posted ? fmt_(v.date_posted) : "",
+    }));
+
+  const kpiByDate = {};
+  kpis.forEach((k) => {
+    try {
+      const key = fmt_(k.date);
+      if (key) kpiByDate[key] = k;
+    } catch (e) {}
+  });
+
+  const weeklyTrend = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekRange.start);
+    d.setDate(d.getDate() + i);
+    const dayKey = fmt_(d);
+    const k = kpiByDate[dayKey] || {};
+    weeklyTrend.push({
+      date: dayKey,
+      videos_posted: Number(k.videos_posted || 0),
+      deep_work_hours: Number(k.deep_work_hours || 0),
+      total_views: Number(k.total_views || 0),
+      revenue_usd: Number(k.revenue_usd || 0),
+      dopamine_breach: String(k.dopamine_breach || "no").toLowerCase() === "yes" ? "yes" : "no",
+    });
+  }
+
+  const dashMeta = getDashboardFreshnessMeta_();
+
+  return {
+    ok: true,
+    week_key: weekKey,
+    week_start: fmt_(weekRange.start),
+    week_end: fmt_(weekRange.end),
+    cards: {
+      posts_week: posts,
+      views_week: views,
+      revenue_week: Number(revenue.toFixed(2)),
+      deep_work_hours: Number(deep.toFixed(1)),
+      breaches_week: breaches,
+    },
+    targets: {
+      podcast_target_per_week: Number(targets.podcast_target_per_week || 0),
+      empathy_target_per_week: Number(targets.empathy_target_per_week || 0),
+      total_target_per_week: totalTarget,
+    },
+    progress: {
+      posts_pct: postsPct,
+      podcast_posts: podcastPosts,
+      podcast_pct: podcastPct,
+      empathy_posts: empathyPosts,
+      empathy_pct: empathyPct,
+    },
+    top_videos: topVideos,
+    weekly_trend: weeklyTrend,
+    dashboard_freshness: {
+      built_at_iso: dashMeta.built_at_iso || "",
+      built_at_display: dashMeta.built_at_display || "",
+      built_week_key: dashMeta.week_key || "",
+      status: classifyDashboardFreshness_(dashMeta, weekKey),
+    },
+  };
 }
 
 function drawCard_(sh, a1, {title,value,sub}) {

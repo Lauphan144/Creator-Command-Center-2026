@@ -1,6 +1,7 @@
 /** Sheet theme / styling domain (P2 phase 3 split) */
 
-function uiApplyThemePro() {
+function uiApplyThemePro(showAlert) {
+  const shouldAlert = showAlert !== false;
   const ss = SpreadsheetApp.getActive();
 
   // Apply per-sheet styling
@@ -23,7 +24,13 @@ function uiApplyThemePro() {
   enhanceTasksUI_();
   enhanceOperatingLogUI_();
 
-  SpreadsheetApp.getUi().alert("UI Theme applied ✅\nSheets now look more professional.");
+  if (shouldAlert) SpreadsheetApp.getUi().alert("UI Theme applied ✅\nSheets now look more professional.");
+  return { ok: true };
+}
+
+function apiApplyThemePro() {
+  enforceAdminApiAccess_();
+  return uiApplyThemePro(false);
 }
 
 function styleSheetPro_(sheetName) {

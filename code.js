@@ -67,8 +67,7 @@ function onEdit(e) {
 }
 
 function uiOpenSidebar() {
-  const html = HtmlService.createHtmlOutputFromFile("Sidebar")
-    .setTitle(`${APP.NAME} ${APP.VERSION}`);
+  const html = renderHtmlTemplate_("Sidebar", `${APP.NAME} ${APP.VERSION}`);
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
@@ -76,6 +75,17 @@ function uiAbout() {
   SpreadsheetApp.getUi().alert(
     `${APP.NAME} ${APP.VERSION}\n\n- Sidebar UI\n- Ideas / Videos / KPI daily\n- Weekly Review aggregation\n\nTip: Use Daily / Weekly menu for normal use. Admin / Setup is for one-time setup/maintenance.`
   );
+}
+
+function renderHtmlTemplate_(fileName, title) {
+  const tpl = HtmlService.createTemplateFromFile(fileName);
+  const html = tpl.evaluate();
+  if (title) html.setTitle(title);
+  return html;
+}
+
+function includeHtml_(fileName) {
+  return HtmlService.createHtmlOutputFromFile(fileName).getContent();
 }
 
 

@@ -23,6 +23,7 @@ function uiSetupResetSafe() {
 }
 
 function apiSetupResetSafe() {
+  enforceAdminApiAccess_();
   return setupResetCore_({ backupBeforeReset: true, showAlert: false });
 }
 
@@ -125,6 +126,7 @@ function setupSettings_() {
     ["empathy_target_per_week", 6, "Empathy Lab output"],
     ["default_platforms", "TikTok,YouTubeShorts,Reels", "Comma-separated"],
     ["perf_log_enabled", "no", "Set yes to log runtime metrics into Perf_Log sheet"],
+    ["admin_allowed_emails", "", "Optional: comma-separated emails for Web App admin UI gating"],
   ];
 
   sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);

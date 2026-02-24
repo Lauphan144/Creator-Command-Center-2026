@@ -1,6 +1,7 @@
 /** KPI Studio UI domain (P2 phase 4 split) */
 
-function uiUpgradeKpiDailyStudio() {
+function uiUpgradeKpiDailyStudio(showAlert) {
+  const shouldAlert = showAlert !== false;
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(KPI_UI.SHEET);
   if (!sh) throw new Error("Missing sheet KPI_Daily. Run Setup first.");
@@ -17,7 +18,15 @@ function uiUpgradeKpiDailyStudio() {
       .setValues(existing.rows);
   }
 
-  SpreadsheetApp.getUi().alert("KPI_Daily Studio UI applied ✅\nOld KPI logs migrated into DB zone.");
+  if (shouldAlert) {
+    SpreadsheetApp.getUi().alert("KPI_Daily Studio UI applied ✅\nOld KPI logs migrated into DB zone.");
+  }
+  return { ok: true, migrated_rows: existing.rows.length || 0 };
+}
+
+function apiUpgradeKpiDailyStudio() {
+  enforceAdminApiAccess_();
+  return uiUpgradeKpiDailyStudio(false);
 }
 
 /** --- Backup existing KPI rows from old layout (best-effort) --- */

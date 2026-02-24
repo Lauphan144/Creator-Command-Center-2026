@@ -8,6 +8,12 @@ function uiBuildUserGuide() {
   buildUserGuideSheet_(true, true);
 }
 
+function apiBuildUserGuide() {
+  enforceAdminApiAccess_();
+  buildUserGuideSheet_(false, false);
+  return { ok: true };
+}
+
 function styleGuideSheetPro_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(APP.SHEETS.GUIDE);
   if (!sh) return;

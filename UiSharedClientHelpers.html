@@ -1,0 +1,49 @@
+<script>
+  function safeText(v){
+    return String(v ?? "").replace(/[&<>"]/g, (ch)=>({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"
+    }[ch]));
+  }
+
+  function escapeHtml(v){ return safeText(v); }
+
+  function setToastKind_(elId, kind, msg){
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const k = kind ? ` opsToast--${kind}` : "";
+    el.innerHTML = `<div class="opsToast${k}">${msg}</div>`;
+  }
+
+  function toastSuccess(elId, msg){ setToastKind_(elId, "ok", msg); }
+  function toastError(elId, msg){ setToastKind_(elId, "err", msg); }
+  function toastInfo(elId, msg){ setToastKind_(elId, "info", msg); }
+
+  function setButtonBusy(id, busy, busyText){
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (busy) {
+      if (!btn.dataset.defaultText) btn.dataset.defaultText = btn.textContent;
+      btn.disabled = true;
+      btn.style.opacity = "0.7";
+      btn.style.cursor = "wait";
+      btn.textContent = busyText || "Working...";
+    } else {
+      btn.disabled = false;
+      btn.style.opacity = "";
+      btn.style.cursor = "";
+      btn.textContent = btn.dataset.defaultText || btn.textContent;
+    }
+  }
+
+  function startBusy(key, btnId, busyText){
+    if (busyMap[key]) return false;
+    busyMap[key] = true;
+    setButtonBusy(btnId, true, busyText);
+    return true;
+  }
+
+  function endBusy(key, btnId){
+    busyMap[key] = false;
+    setButtonBusy(btnId, false);
+  }
+</script>
