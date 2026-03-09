@@ -10,7 +10,7 @@
       <?!= includeHtml_("webapp_shell_header"); ?>
 
       <section class="panel active" id="panel-home">
-        <div class="grid2">
+        <div class="taskPanelsStack">
           <div class="card">
             <h3>Start Here</h3>
             <div class="hint">Dùng tab này như bảng điều khiển nhanh. Web App là UI chính, Google Sheet là nơi lưu dữ liệu và xem dashboard/detail.</div>
@@ -20,7 +20,7 @@
             <div class="steps">
               <div class="step"><b>1.</b> Log video trong <b>Video Log</b>.</div>
               <div class="step"><b>2.</b> Log <b>Daily KPI</b> (autofill metrics từ Videos nếu có).</div>
-              <div class="step"><b>3.</b> Nếu có ý tưởng mới, ghi thêm ở <b>Quick Add</b>.</div>
+              <div class="step"><b>3.</b> Nếu có ý tưởng mới, ghi thêm ở mục <b>Ideas</b>.</div>
             </div>
 
             <div class="divider"></div>
@@ -302,40 +302,603 @@
         </div>
       </section>
 
+      <section class="panel" id="panel-content">
+        <div class="card">
+          <div class="toolbarRow">
+            <div>
+              <h3 style="margin-bottom:4px;">Content</h3>
+              <div class="hint">Danh sách content tiềm năng từ YouTube. Bấm <b>Thêm Video</b> để dán link và fetch metadata tự động.</div>
+            </div>
+            <div class="btnrow" style="margin-top:0;">
+              <button class="primary" onclick="openContentModal()">Thêm Video</button>
+              <button id="btn_content_refresh" class="blue" onclick="refreshContentList()">Làm mới</button>
+              <button class="blue" onclick="openSheet('Content')">Mở Content Sheet</button>
+            </div>
+          </div>
+
+          <div class="filterBar">
+            <div class="filterField span2">
+              <span class="miniLabel">Status</span>
+              <select id="content_status">
+                <option value="">All</option>
+                <option>new</option>
+                <option>reviewed</option>
+                <option>selected</option>
+                <option>rejected</option>
+              </select>
+            </div>
+            <div class="filterField span4">
+              <span class="miniLabel">Search</span>
+              <input id="content_search" placeholder="Tìm title / channel / youtube_video_id / content_id…" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Sort By</span>
+              <select id="content_sort_by">
+                <option value="created_at" selected>Created</option>
+                <option value="published_at">Upload Date</option>
+                <option value="views">Views</option>
+                <option value="title">Title</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Direction</span>
+              <select id="content_sort_dir">
+                <option value="desc" selected>Desc</option>
+                <option value="asc">Asc</option>
+              </select>
+            </div>
+            <div class="filterField span1">
+              <span class="miniLabel">Page Size</span>
+              <select id="content_page_size">
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="filterField span1">
+              <div class="btnrow" style="margin-top:18px;">
+                <button class="blue" onclick="applyContentFilters()">Apply</button>
+                <button onclick="resetContentFilters()">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashMeta" id="content_meta_line">
+            <span class="softBadge">Đang tải content…</span>
+          </div>
+          <div id="toast_content"></div>
+        </div>
+
+        <div class="card">
+          <div class="tableWrap">
+            <table class="opsTable">
+              <thead>
+                <tr>
+                  <th>Created</th>
+                  <th>Thumb</th>
+                  <th>Title</th>
+                  <th>Channel</th>
+                  <th>Published</th>
+                  <th class="centerCell">Views</th>
+                  <th>Status</th>
+                  <th>YouTube</th>
+                </tr>
+              </thead>
+              <tbody id="content_table_body">
+                <tr><td colspan="8" class="mutedCell">Đang tải dữ liệu…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="btn_content_prev" onclick="changeContentPage(-1)">Prev</button>
+            <button id="btn_content_next" class="blue" onclick="changeContentPage(1)">Next</button>
+            <span class="pagerInfo" id="content_pager_info">Page 1 / 1</span>
+          </div>
+        </div>
+
+        <div class="modal fade" id="contentAddModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="background:linear-gradient(180deg, rgba(12,29,58,.98), rgba(10,24,48,.99)); border:1px solid var(--border); color:var(--text); border-radius:16px;">
+              <div class="modal-header" style="border-bottom:1px solid var(--border);">
+                <div>
+                  <h5 class="modal-title" style="font-family:Manrope,Inter,sans-serif;font-weight:800;">Thêm Video vào Content</h5>
+                  <div class="mini">Dán link YouTube, bấm fetch metadata, sau đó lưu vào danh sách Content.</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <label>YouTube URL</label>
+                <div class="row">
+                  <div>
+                    <input id="content_yt_url" placeholder="https://www.youtube.com/watch?v=..." />
+                  </div>
+                  <div>
+                    <button id="btn_content_fetch" class="blue" style="margin-top:28px;" onclick="fetchContentYoutubePreview()">Fetch Info</button>
+                  </div>
+                </div>
+
+                <div id="content_preview_wrap" class="advWrap" style="display:none;">
+                  <div class="mini"><b>Preview</b></div>
+                  <div class="grid2" style="margin-top:8px;">
+                    <div class="item">
+                      <div class="mini"><b>Title</b></div>
+                      <div id="content_preview_title" class="hint">—</div>
+                    </div>
+                    <div class="item">
+                      <div class="mini"><b>Channel</b></div>
+                      <div id="content_preview_channel" class="hint">—</div>
+                    </div>
+                    <div class="item">
+                      <div class="mini"><b>Published</b></div>
+                      <div id="content_preview_published" class="hint">—</div>
+                    </div>
+                    <div class="item">
+                      <div class="mini"><b>Views</b></div>
+                      <div id="content_preview_views" class="hint">—</div>
+                    </div>
+                  </div>
+                  <div class="item" style="margin-top:8px;">
+                    <div class="mini"><b>Video ID</b></div>
+                    <div id="content_preview_video_id" class="hint">—</div>
+                  </div>
+                  <div class="item" style="margin-top:8px;">
+                    <div class="mini"><b>Thumbnail</b></div>
+                    <div id="content_preview_thumb" class="hint">—</div>
+                  </div>
+                </div>
+
+                <div class="row">
+                  <div>
+                    <label>Status</label>
+                    <select id="content_add_status">
+                      <option selected>new</option>
+                      <option>reviewed</option>
+                      <option>selected</option>
+                      <option>rejected</option>
+                    </select>
+                  </div>
+                  <div></div>
+                </div>
+                <label>Notes</label>
+                <textarea id="content_add_notes" placeholder="Ghi chú (optional)"></textarea>
+                <div class="advWrap">
+                  <div class="mini"><b>Bulk Add (nhiều link một lần)</b></div>
+                  <div class="hint">Dán mỗi link YouTube trên một dòng (tối đa 20 link/lần). Dùng chung <b>Status</b> và <b>Notes</b> ở trên.</div>
+                  <div class="btnrow" style="margin-top:8px;">
+                    <button type="button" class="blue" onclick="dedupeContentBulkInput()">Auto-dedup Links</button>
+                    <button type="button" id="btn_content_preview_many" class="blue" onclick="previewManyContentYoutube()">Preview Many Links</button>
+                  </div>
+                  <label style="margin-top:8px;">YouTube URLs (multi-line)</label>
+                  <textarea id="content_bulk_urls" placeholder="https://youtu.be/...\nhttps://www.youtube.com/watch?v=...\nhttps://youtube.com/shorts/..." style="min-height:110px;"></textarea>
+                  <div id="content_bulk_preview_wrap" class="tableWrap" style="margin-top:10px; display:none;">
+                    <table class="opsTable">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Status</th>
+                          <th>Title / Error</th>
+                          <th>Channel</th>
+                          <th class="centerCell">Views</th>
+                          <th>Video ID</th>
+                        </tr>
+                      </thead>
+                      <tbody id="content_bulk_preview_body">
+                        <tr><td colspan="6" class="mutedCell">Chưa preview.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div id="content_bulk_error_wrap" class="advWrap" style="display:none;">
+                    <div class="sectionHead">
+                      <h3 style="margin:0;font-size:11px;">Batch Errors (copyable)</h3>
+                      <button type="button" class="miniBtn blue" onclick="copyContentBatchErrors()">Copy Errors</button>
+                    </div>
+                    <textarea id="content_bulk_errors" readonly style="min-height:90px;"></textarea>
+                  </div>
+                </div>
+                <div id="toast_content_modal"></div>
+              </div>
+              <div class="modal-footer" style="border-top:1px solid var(--border);">
+                <button type="button" onclick="clearContentModal()">Clear</button>
+                <button type="button" id="btn_content_save_many" class="blue" onclick="saveManyContentFromYoutube()">Save Many Links</button>
+                <button type="button" id="btn_content_save" class="primary" onclick="saveContentFromYoutube()">Save to Content</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-tasks">
+        <div class="card">
+          <div class="toolbarRow">
+            <div>
+              <h3 style="margin-bottom:4px;">Tasks</h3>
+              <div class="hint">Ưu tiên hiển thị việc hôm nay. Task đã done hôm nay sẽ ẩn mặc định, có thể bật để xem lại.</div>
+            </div>
+            <div class="btnrow" style="margin-top:0;">
+              <button class="primary" onclick="openTaskModalForCreate()">Thêm Task</button>
+              <button id="btn_tasks_refresh" class="blue" onclick="refreshTasksModule()">Làm mới</button>
+              <button class="blue" onclick="openSheet('Tasks')">Mở Tasks Sheet</button>
+            </div>
+          </div>
+
+          <div class="filterBar">
+            <div class="filterField span3">
+              <span class="miniLabel">Search</span>
+              <input id="tasks_search" placeholder="Tìm title / description / idea / content..." />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Task Type</span>
+              <select id="tasks_type_filter">
+                <option value="">All</option>
+                <option value="video_content">Video Content</option>
+                <option value="video_edit">Video Edit</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Status</span>
+              <select id="tasks_status_filter">
+                <option value="">All</option>
+                <option value="pending">Pending</option>
+                <option value="in_process">In Process</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Today: show done</span>
+              <select id="tasks_today_done_toggle">
+                <option value="false" selected>Hide done</option>
+                <option value="true">Show done</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Others Sort</span>
+              <select id="tasks_sort_by">
+                <option value="task_date" selected>Task Date</option>
+                <option value="updated_at">Updated</option>
+                <option value="created_at">Created</option>
+                <option value="status">Status</option>
+                <option value="title">Title</option>
+              </select>
+            </div>
+            <div class="filterField span1">
+              <span class="miniLabel">Dir</span>
+              <select id="tasks_sort_dir">
+                <option value="asc" selected>Asc</option>
+                <option value="desc">Desc</option>
+              </select>
+            </div>
+            <div class="filterField span1">
+              <span class="miniLabel">Page</span>
+              <select id="tasks_page_size">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="filterField span3">
+              <div class="btnrow" style="margin-top:18px;">
+                <button class="blue" onclick="applyTasksFilters()">Apply</button>
+                <button onclick="resetTasksFilters()">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashMeta" id="tasks_meta_line"><span class="softBadge">Đang tải tasks…</span></div>
+          <div id="toast_tasks"></div>
+        </div>
+
+          <div class="grid2">
+          <div class="card">
+            <div class="sectionHead">
+              <h3 style="margin:0;">Task hôm nay</h3>
+              <span id="tasks_today_summary" class="softBadge">Loading…</span>
+            </div>
+            <div id="tasks_today_cards" class="taskTodayCards">
+              <div class="taskTodayEmpty">Đang tải dữ liệu…</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sectionHead">
+              <h3 style="margin:0;">Task khác (quá khứ / tương lai)</h3>
+              <span class="softBadge" id="tasks_others_summary">Loading…</span>
+            </div>
+            <div class="tableWrap">
+              <table class="opsTable">
+                <thead>
+                  <tr>
+                    <th class="sortableTh" data-sort-key="task_date" onclick="setTasksSort('task_date')">Date <span class="sortIcon">↕</span></th>
+                    <th class="sortableTh" data-sort-key="title" onclick="setTasksSort('title')">Task <span class="sortIcon">↕</span></th>
+                    <th class="sortableTh" data-sort-key="status" onclick="setTasksSort('status')">Status <span class="sortIcon">↕</span></th>
+                    <th>Type</th>
+                    <th>Channel</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tasks_others_body">
+                  <tr><td colspan="6" class="mutedCell">Đang tải dữ liệu…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button id="btn_tasks_prev" onclick="changeTasksPage(-1)">Prev</button>
+              <button id="btn_tasks_next" class="blue" onclick="changeTasksPage(1)">Next</button>
+              <span class="pagerInfo" id="tasks_pager_info">Page 1 / 1</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal fade" id="taskModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content" style="background:linear-gradient(180deg, rgba(12,29,58,.98), rgba(10,24,48,.99)); border:1px solid var(--border); color:var(--text); border-radius:16px;">
+              <div class="modal-header" style="border-bottom:1px solid var(--border);">
+                <div>
+                  <h5 id="task_modal_title" class="modal-title" style="font-family:Manrope,Inter,sans-serif;font-weight:800;">Thêm Task</h5>
+                  <div class="mini">Chọn loại task để hiển thị đúng form. Dữ liệu dùng chung sheet `Tasks`.</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <input id="task_edit_id" type="hidden" />
+                <div class="row">
+                  <div>
+                    <label>Task Date <span class="mini">(*)</span></label>
+                    <input id="task_date" type="date" />
+                  </div>
+                  <div>
+                    <label>Task Type</label>
+                    <select id="task_type" onchange="syncTaskTypeSections()">
+                      <option value="video_content" selected>Video Content</option>
+                      <option value="video_edit">Video Edit</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="row">
+                  <div>
+                    <label>Status</label>
+                    <select id="task_status">
+                      <option value="pending" selected>Pending</option>
+                      <option value="in_process">In Process</option>
+                      <option value="done">Done</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>Channel</label>
+                    <select id="task_channel">
+                      <option>Podcast</option>
+                      <option>EmpathyLab</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+                </div>
+                <label>Tên video</label>
+                <input id="task_title" placeholder="Tên video..." />
+                <label>Mô tả video</label>
+                <textarea id="task_description" placeholder="Mô tả video..."></textarea>
+                <div class="row">
+                  <div>
+                    <label>Hashtag video</label>
+                    <input id="task_hashtags" placeholder="#tag1 #tag2" />
+                  </div>
+                  <div>
+                    <label>Link video (optional)</label>
+                    <input id="task_video_link" placeholder="https://..." />
+                  </div>
+                </div>
+                <label>Transcript video</label>
+                <textarea id="task_transcript" placeholder="Transcript video..."></textarea>
+
+                <div id="task_section_video_content" class="advWrap">
+                  <div class="mini"><b>Video Content fields</b></div>
+                  <div class="hint">Có thể liên kết task này với một Idea để trace nguồn ý tưởng.</div>
+                  <div class="row">
+                    <div>
+                      <label>Ideas (Optional) - Search</label>
+                      <div class="btnrow" style="margin-top:0;">
+                        <input id="task_idea_query" placeholder="Tìm idea theo topic / hook..." oninput="scheduleTaskLookupIdeas_()" />
+                        <button type="button" class="blue" onclick="taskLookupIdeas()">Load Ideas</button>
+                      </div>
+                    </div>
+                    <div>
+                      <label>Ideas (Optional) - Chọn</label>
+                      <select id="task_idea_select" onchange="taskPickIdea()">
+                        <option value="">-- No idea linked --</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="item"><div class="mini"><b>Idea selected</b></div><div id="task_idea_selected" class="hint">—</div></div>
+                </div>
+
+                <div id="task_section_video_edit" class="advWrap" style="display:none;">
+                  <div class="mini"><b>Video Edit fields</b></div>
+                  <div class="hint">Chọn source content để biết task edit này lấy từ content nào.</div>
+                  <div class="row">
+                    <div>
+                      <label>Source content - Search</label>
+                      <div class="btnrow" style="margin-top:0;">
+                        <input id="task_content_query" placeholder="Tìm content theo title / video id..." oninput="scheduleTaskLookupContent_()" />
+                        <button type="button" class="blue" onclick="taskLookupContent()">Load Content</button>
+                      </div>
+                    </div>
+                    <div>
+                      <label>Source content - Chọn</label>
+                      <div class="lookupDropdown" id="task_content_picker">
+                        <div class="lookupDropdownHead">
+                          <input id="task_content_picker_input" placeholder="Chọn content từ danh sách đã load..." onfocus="openTaskContentPicker()" oninput="filterTaskContentPickerOptions_()" autocomplete="off" />
+                          <button type="button" class="miniBtn blue" onclick="toggleTaskContentPicker()">▼</button>
+                        </div>
+                        <div id="task_content_picker_menu" class="lookupDropdownMenu" style="display:none;"></div>
+                      </div>
+                      <select id="task_content_select" onchange="taskPickContent()" style="display:none;">
+                        <option value="">-- No source content linked --</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="task_content_quicklist" class="pickListWrap" style="display:none;"></div>
+                  <div class="item selectedRefCard">
+                    <div class="mini"><b>Source content selected</b></div>
+                    <div class="selectedRefRow">
+                      <div id="task_content_selected" class="hint">—</div>
+                      <button type="button" id="btn_task_content_open_source" class="miniBtn blue" style="display:none;" onclick="openTaskSelectedContentSource()">Mở Source</button>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div>
+                      <label>Link Source (Optional)</label>
+                      <input id="task_source_link" placeholder="https://..." />
+                    </div>
+                    <div>
+                      <label>Tag</label>
+                      <input id="task_tags" placeholder="tag nội bộ..." />
+                    </div>
+                  </div>
+                </div>
+
+                <label>Ghi chú</label>
+                <textarea id="task_notes" placeholder="Ghi chú..."></textarea>
+                <div id="toast_task_modal"></div>
+              </div>
+              <div class="modal-footer" style="border-top:1px solid var(--border);">
+                <button type="button" onclick="clearTaskModal()">Clear</button>
+                <button type="button" id="btn_task_save" class="primary" onclick="saveTaskFromModal()">Save Task</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="panel" id="panel-quick">
         <div class="card">
-          <h3>Quick Add (Idea)</h3>
-          <div class="row">
+          <div class="toolbarRow">
             <div>
-              <label>Channel</label>
-              <select id="idea_channel"><option>Podcast</option><option>EmpathyLab</option><option>Other</option></select>
+              <h3 style="margin-bottom:4px;">Ideas</h3>
+              <div class="hint">Danh sách ideas là màn chính. Bấm <b>Thêm Idea mới</b> để mở popup nhập liệu.</div>
             </div>
-            <div>
-              <label>Priority (1–5)</label>
-              <input id="idea_priority" type="number" min="1" max="5" value="3"/>
-            </div>
-          </div>
-          <label>Topic</label>
-          <input id="idea_topic" placeholder="Ý tưởng chính..." />
-          <label>Hook</label>
-          <input id="idea_hook" placeholder="1–2s hook line" />
-          <div class="row">
-            <div>
-              <label>Tags</label>
-              <input id="idea_tags" placeholder="cat,psychology,shorts" />
-            </div>
-            <div>
-              <label>Source Link</label>
-              <input id="idea_link" placeholder="https://..." />
+            <div class="btnrow" style="margin-top:0;">
+              <button class="primary" onclick="openIdeaModal()">Thêm Idea mới</button>
+              <button id="btn_ideas_refresh" class="blue" onclick="refreshIdeasList()">Làm mới</button>
+              <button class="blue" onclick="openSheet('Ideas')">Mở Ideas Sheet</button>
             </div>
           </div>
-          <label>Notes</label>
-          <textarea id="idea_notes" placeholder="Context thêm (optional)"></textarea>
-          <div class="btnrow mobileDock">
-            <button id="btn_add_idea" class="primary" onclick="addIdea()">Add Idea</button>
-            <button onclick="clearIdea()">Clear</button>
+
+          <div class="filterBar">
+            <div class="filterField span2">
+              <span class="miniLabel">Channel</span>
+              <select id="ideas_channel">
+                <option value="">All</option>
+                <option>Podcast</option>
+                <option>EmpathyLab</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Status</span>
+              <select id="ideas_status">
+                <option value="">All</option>
+                <option>backlog</option>
+                <option>scripted</option>
+                <option>produced</option>
+                <option>posted</option>
+                <option>dropped</option>
+              </select>
+            </div>
+            <div class="filterField span4">
+              <span class="miniLabel">Search</span>
+              <input id="ideas_search" placeholder="Tìm topic / hook / tags / idea_id…" />
+            </div>
+            <div class="filterField span2">
+              <span class="miniLabel">Page Size</span>
+              <select id="ideas_page_size">
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="filterField span2">
+              <div class="btnrow" style="margin-top:18px;">
+                <button class="blue" onclick="applyIdeasFilters()">Apply</button>
+                <button onclick="resetIdeasFilters()">Reset</button>
+              </div>
+            </div>
           </div>
-          <div id="toast_quick"></div>
+
+          <div class="dashMeta" id="ideas_meta_line">
+            <span class="softBadge">Đang tải ideas…</span>
+          </div>
+          <div id="toast_ideas"></div>
+        </div>
+
+        <div class="card">
+          <div class="tableWrap">
+            <table class="opsTable">
+              <thead>
+                <tr>
+                  <th>Created</th>
+                  <th>Topic</th>
+                  <th>Hook</th>
+                  <th>Channel</th>
+                  <th>Status</th>
+                  <th class="centerCell">Priority</th>
+                  <th>Tags</th>
+                </tr>
+              </thead>
+              <tbody id="ideas_table_body">
+                <tr><td colspan="7" class="mutedCell">Đang tải dữ liệu…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="btn_ideas_prev" onclick="changeIdeasPage(-1)">Prev</button>
+            <button id="btn_ideas_next" class="blue" onclick="changeIdeasPage(1)">Next</button>
+            <span class="pagerInfo" id="ideas_pager_info">Page 1 / 1</span>
+          </div>
+        </div>
+
+        <div class="modal fade" id="ideaAddModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="background:linear-gradient(180deg, rgba(12,29,58,.98), rgba(10,24,48,.99)); border:1px solid var(--border); color:var(--text); border-radius:16px;">
+              <div class="modal-header" style="border-bottom:1px solid var(--border);">
+                <div>
+                  <h5 class="modal-title" style="font-family:Manrope,Inter,sans-serif;font-weight:800;">Thêm Idea mới</h5>
+                  <div class="mini">Nhập nhanh idea mới. Sau khi add, danh sách Ideas sẽ tự cập nhật.</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="row">
+                  <div>
+                    <label>Channel</label>
+                    <select id="idea_channel"><option>Podcast</option><option>EmpathyLab</option><option>Other</option></select>
+                  </div>
+                  <div>
+                    <label>Priority (1–5)</label>
+                    <input id="idea_priority" type="number" min="1" max="5" value="3"/>
+                  </div>
+                </div>
+                <label>Topic</label>
+                <input id="idea_topic" placeholder="Ý tưởng chính..." />
+                <label>Hook</label>
+                <input id="idea_hook" placeholder="1–2s hook line" />
+                <div class="row">
+                  <div>
+                    <label>Tags</label>
+                    <input id="idea_tags" placeholder="cat,psychology,shorts" />
+                  </div>
+                  <div>
+                    <label>Source Link</label>
+                    <input id="idea_link" placeholder="https://..." />
+                  </div>
+                </div>
+                <label>Notes</label>
+                <textarea id="idea_notes" placeholder="Context thêm (optional)"></textarea>
+                <div id="toast_quick"></div>
+              </div>
+              <div class="modal-footer" style="border-top:1px solid var(--border);">
+                <button type="button" onclick="clearIdea()">Clear</button>
+                <button type="button" id="btn_add_idea" class="primary" onclick="addIdea()">Add Idea</button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -630,6 +1193,31 @@
                 <button id="btn_lock_admin" class="danger" onclick="lockAdminTools()">Lock Admin Tools</button>
               </div>
             </div>
+            <div class="divider"></div>
+            <div class="sectionHead">
+              <h3 style="margin:0;">Backup Manager</h3>
+              <span id="backup_tabs_summary" class="softBadge">Loading…</span>
+            </div>
+            <div class="hint">Quản lý các tab backup <b>BAK_*</b> tạo bởi <b>Setup / Reset (Safe Backup)</b>. Có thể mở, khôi phục, hoặc xóa trực tiếp.</div>
+            <div class="btnrow">
+              <button id="btn_backup_tabs_refresh" class="blue" onclick="refreshBackupTabs()">Làm mới danh sách backup</button>
+            </div>
+            <div class="tableWrap">
+              <table class="opsTable">
+                <thead>
+                  <tr>
+                    <th>Backup Tab</th>
+                    <th>Target Sheet</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="backup_tabs_body">
+                  <tr><td colspan="4" class="mutedCell">Đang tải backup tabs…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="toast_backups"></div>
           </div>
         </div>
       </section>
@@ -677,18 +1265,38 @@
       let BOOT = null;
       let SHEET_LINKS = {};
       let homeStatusState = null;
+      let ideasPageState = { page: 1, pageSize: 10, totalPages: 1, total: 0 };
+      let contentPageState = { page: 1, pageSize: 10, totalPages: 1, total: 0 };
+      let contentPreviewState = null;
+      let contentBatchPreviewState = null;
+      let backupTabsState = { items: [], total: 0 };
+      let tasksPageState = { page: 1, pageSize: 20, totalPages: 1, total: 0 };
+      let tasksModuleState = {
+        today: [],
+        others: [],
+        todayDate: "",
+        lookupIdeas: [],
+        lookupContent: [],
+        lookupIdeasTimer: null,
+        lookupContentTimer: null,
+      };
       let videosPageState = { page: 1, pageSize: 20, totalPages: 1, total: 0 };
       let kpiHistoryState = { page: 1, pageSize: 20, totalPages: 1, total: 0 };
       let webPrefs = { adminUnlocked: false };
       let webPolicy = { mode: "no_policy", configured: false, active_user_email: "", active_user_is_allowed: null, message: "" };
       const busyMap = Object.create(null);
       const tabs = Array.from(document.querySelectorAll(".tab"));
-      const panels = ["home","dashboard","videos","quick","video","kpi","review","settings","admin"].reduce((acc, k) => {
+      const panels = ["home","dashboard","videos","content","tasks","quick","video","kpi","review","settings","admin"].reduce((acc, k) => {
         acc[k] = document.getElementById("panel-" + k);
         return acc;
       }, {});
 
       tabs.forEach(t => t.addEventListener("click", () => activateTab(t.dataset.tab)));
+      document.addEventListener("click", (e) => {
+        const picker = document.getElementById("task_content_picker");
+        if (!picker) return;
+        if (!picker.contains(e.target)) closeTaskContentPicker();
+      });
 
       function activateTab(key, opts){
         const o = opts || {};
@@ -722,6 +1330,12 @@
         const el = document.getElementById(tbodyId);
         if (!el) return;
         el.innerHTML = tableStateRowHtml_(colspan, kind, title, detail);
+      }
+      function setTaskTodayCardsState_(kind, title, detail){
+        const el = document.getElementById("tasks_today_cards");
+        if (!el) return;
+        const cls = kind === "error" ? "taskTodayEmpty taskTodayEmpty--error" : "taskTodayEmpty";
+        el.innerHTML = `<div class="${cls}"><strong>${escapeHtml(title || "")}</strong>${detail ? `<div class="mini" style="margin-top:6px;">${escapeHtml(detail)}</div>` : ""}</div>`;
       }
 
       function apiCall(fnName, args, onSuccess, onFailure){
@@ -851,6 +1465,14 @@
         const pad = n => String(n).padStart(2, "0");
         return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
       }
+      function addDaysToIsoDate_(isoDate, delta){
+        if (!isoDate) return todayStr();
+        const d = new Date(`${isoDate}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return todayStr();
+        d.setDate(d.getDate() + Number(delta || 0));
+        const pad = n => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      }
 
       function reloadBootstrap(){
         apiCall("apiGetWebAppBootstrap", [], (res)=>{
@@ -932,6 +1554,1150 @@
           toastError("toast_settings", `❌ ${escapeHtml(msg)}`);
         });
       }
+      function renderBackupTabs_(res){
+        const r = res || {};
+        const items = Array.isArray(r.items) ? r.items : [];
+        backupTabsState.items = items;
+        backupTabsState.total = Number(r.total || items.length || 0);
+        const body = document.getElementById("backup_tabs_body");
+        const summary = document.getElementById("backup_tabs_summary");
+        if (summary) summary.textContent = `${backupTabsState.total} backup tab(s)`;
+        if (!body) return;
+        if (!items.length) {
+          body.innerHTML = tableStateRowHtml_(4, "empty", "Chưa có backup tab", "Chạy Setup / Reset (Safe Backup) để tạo backup.");
+          return;
+        }
+        body.innerHTML = items.map((x) => {
+          const backupName = String(x.backup_name || "");
+          const target = String(x.target_sheet || "");
+          const created = String(x.created_label || x.stamp || "");
+          const url = String(x.backup_url || "");
+          return `<tr>
+            <td class="titleCell" title="${escapeHtml(backupName)}">${escapeHtml(backupName)}</td>
+            <td>${target ? `<span class="softBadge">${escapeHtml(target)}</span>` : `<span class="mutedCell">Unknown</span>`}</td>
+            <td>${escapeHtml(created || "—")}</td>
+            <td>
+              <div class="btnrow" style="margin-top:0; gap:6px;">
+                <button type="button" class="miniBtn blue" onclick="openBackupTabUrl('${encodeURIComponent(url)}')">Open</button>
+                <button type="button" class="miniBtn" onclick="restoreBackupTab('${escapeHtml(backupName)}')">Restore</button>
+                <button type="button" class="miniBtn danger" onclick="deleteBackupTab('${escapeHtml(backupName)}')">Delete</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+      }
+      function refreshBackupTabs(){
+        if (!startBusy("backupTabsRefresh", "btn_backup_tabs_refresh", "Đang tải...")) return;
+        apiCall("apiListBackupTabs", [], (res)=>{
+          endBusy("backupTabsRefresh", "btn_backup_tabs_refresh");
+          renderBackupTabs_(res || {});
+          toastSuccess("toast_backups", "✅ Đã tải danh sách backup.");
+        }, (msg)=>{
+          endBusy("backupTabsRefresh", "btn_backup_tabs_refresh");
+          setTableState_("backup_tabs_body", 4, "error", "Không tải được backup tabs", msg);
+          toastError("toast_backups", `❌ ${escapeHtml(msg)}`);
+        });
+      }
+      function canRunBackupAdminAction_(){
+        if (getEffectiveAdminUnlocked_()) return true;
+        activateTab("settings");
+        let msg = "🔒 Admin Tools đang khóa. Unlock trong Settings trước.";
+        if (webPolicy.mode === "denied") {
+          msg = "🔒 Admin Tools bị khóa theo policy (admin_allowed_emails).";
+        } else if (webPolicy.mode === "unknown_user" && webPolicy.configured) {
+          msg = "⚠️ Policy admin đã cấu hình nhưng không đọc được email user. UI có thể unlock, nhưng backend có thể từ chối admin APIs.";
+        }
+        toastInfo("toast_settings", msg);
+        return false;
+      }
+      function openBackupTabUrl(encodedUrl){
+        let url = "";
+        try { url = decodeURIComponent(String(encodedUrl || "")); } catch (e) { url = String(encodedUrl || ""); }
+        url = String(url || "").trim();
+        if (!url) return toastError("toast_backups", "❌ Backup URL không hợp lệ.");
+        window.open(url, "_blank");
+        toastInfo("toast_backups", "✅ Đã mở backup tab.");
+      }
+      function restoreBackupTab(backupName){
+        const name = String(backupName || "").trim();
+        if (!name) return;
+        if (!canRunBackupAdminAction_()) return;
+        const ok = confirm(`Khôi phục backup tab này?\n\n${name}\n\nHệ thống sẽ tạo thêm 1 backup pre-restore cho sheet hiện tại (nếu có dữ liệu), rồi restore về sheet gốc.`);
+        if (!ok) return;
+        apiCall("apiRestoreBackupTab", [name], (res)=>{
+          const out = res || {};
+          refreshBackupTabs();
+          reloadBootstrap();
+          toastSuccess("toast_backups", `✅ Đã khôi phục ${escapeHtml(name)} → ${escapeHtml(out.restored_to || "")}${out.pre_restore_backup ? ` • pre-backup: ${escapeHtml(out.pre_restore_backup)}` : ""}`);
+        }, (msg)=>toastError("toast_backups", `❌ Restore thất bại: ${escapeHtml(msg)}`));
+      }
+      function deleteBackupTab(backupName){
+        const name = String(backupName || "").trim();
+        if (!name) return;
+        if (!canRunBackupAdminAction_()) return;
+        const ok = confirm(`Xóa backup tab này?\n\n${name}\n\nHành động này không hoàn tác.`);
+        if (!ok) return;
+        apiCall("apiDeleteBackupTab", [name], ()=>{
+          refreshBackupTabs();
+          reloadBootstrap();
+          toastSuccess("toast_backups", `✅ Đã xóa backup tab: ${escapeHtml(name)}`);
+        }, (msg)=>toastError("toast_backups", `❌ Xóa backup thất bại: ${escapeHtml(msg)}`));
+      }
+
+      function initContentFilters(){
+        const pageSize = document.getElementById("content_page_size");
+        if (pageSize && !pageSize.value) pageSize.value = "10";
+        const sortBy = document.getElementById("content_sort_by");
+        const sortDir = document.getElementById("content_sort_dir");
+        if (sortBy && !sortBy.value) sortBy.value = "created_at";
+        if (sortDir && !sortDir.value) sortDir.value = "desc";
+      }
+      function getContentModal_(){
+        const el = document.getElementById("contentAddModal");
+        if (!el || typeof bootstrap === "undefined" || !bootstrap.Modal) return null;
+        return bootstrap.Modal.getOrCreateInstance(el);
+      }
+      function clearContentPreviewUi_(){
+        const wrap = document.getElementById("content_preview_wrap");
+        if (wrap) wrap.style.display = "none";
+        ["content_preview_title","content_preview_channel","content_preview_published","content_preview_views","content_preview_video_id","content_preview_thumb"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = "—";
+        });
+        contentPreviewState = null;
+      }
+      function clearContentBatchPreviewUi_(){
+        const wrap = document.getElementById("content_bulk_preview_wrap");
+        const body = document.getElementById("content_bulk_preview_body");
+        const errWrap = document.getElementById("content_bulk_error_wrap");
+        const errBox = document.getElementById("content_bulk_errors");
+        if (wrap) wrap.style.display = "none";
+        if (body) body.innerHTML = `<tr><td colspan="6" class="mutedCell">Chưa preview.</td></tr>`;
+        if (errWrap) errWrap.style.display = "none";
+        if (errBox) errBox.value = "";
+        contentBatchPreviewState = null;
+      }
+      function extractYoutubeVideoIdClient_(rawInput){
+        const raw = String(rawInput || "").trim();
+        if (!raw) return "";
+        if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+        const m1 = raw.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+        if (m1) return m1[1];
+        const m2 = raw.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/i);
+        if (m2) return m2[1];
+        const m3 = raw.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/i);
+        if (m3) return m3[1];
+        return "";
+      }
+      function parseContentBulkUrls_(text){
+        const lines = String(text || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        return lines;
+      }
+      function dedupeContentUrlsArray_(urls){
+        const out = [];
+        const seen = new Set();
+        let removed = 0;
+        (urls || []).forEach((u) => {
+          const raw = String(u || "").trim();
+          if (!raw) return;
+          const vid = extractYoutubeVideoIdClient_(raw);
+          const key = vid ? `vid:${vid}` : `raw:${raw.toLowerCase()}`;
+          if (seen.has(key)) { removed += 1; return; }
+          seen.add(key);
+          out.push(raw);
+        });
+        return { urls: out, removed };
+      }
+      function dedupeContentBulkInput(opts){
+        const o = opts || {};
+        const el = document.getElementById("content_bulk_urls");
+        if (!el) return { urls: [], removed: 0 };
+        const parsed = parseContentBulkUrls_(el.value);
+        const deduped = dedupeContentUrlsArray_(parsed);
+        el.value = deduped.urls.join("\n");
+        if (!o.silent) {
+          if (deduped.removed > 0) toastInfo("toast_content_modal", `ℹ️ Đã loại ${deduped.removed} link trùng trong batch.`);
+          else toastInfo("toast_content_modal", "ℹ️ Không có link trùng trong batch.");
+        }
+        return deduped;
+      }
+      function renderContentBatchPreview_(res){
+        const r = res || {};
+        contentBatchPreviewState = r;
+        const wrap = document.getElementById("content_bulk_preview_wrap");
+        const body = document.getElementById("content_bulk_preview_body");
+        const errWrap = document.getElementById("content_bulk_error_wrap");
+        const errBox = document.getElementById("content_bulk_errors");
+        if (wrap) wrap.style.display = "block";
+        const items = Array.isArray(r.items) ? r.items : [];
+        if (body) {
+          body.innerHTML = items.length ? items.map((it, idx) => {
+            if (!it || !it.ok) {
+              return `<tr>
+                <td class="centerCell">${idx + 1}</td>
+                <td><span class="softBadge bad">error</span></td>
+                <td class="titleCell" title="${escapeHtml((it && it.error) || "")}">${escapeHtml((it && it.error) || "Unknown error")}<div class="mini">${escapeHtml((it && it.url) || "")}</div></td>
+                <td>—</td><td class="numCell">—</td><td>—</td>
+              </tr>`;
+            }
+            let statusChip = `<span class="softBadge good">ready</span>`;
+            if (it.duplicate_in_content) statusChip = `<span class="softBadge warn">dup(content)</span>`;
+            else if (it.duplicate_in_batch) statusChip = `<span class="softBadge warn">dup(batch)</span>`;
+            return `<tr>
+              <td class="centerCell">${idx + 1}</td>
+              <td>${statusChip}</td>
+              <td class="titleCell" title="${escapeHtml(it.title || "")}">${escapeHtml(it.title || "")}<div class="mini">${escapeHtml(it.url || "")}</div></td>
+              <td class="titleCell" title="${escapeHtml(it.channel || "")}">${escapeHtml(it.channel || "")}</td>
+              <td class="numCell">${formatNum_(it.views || 0)}</td>
+              <td>${escapeHtml(it.youtube_video_id || "")}</td>
+            </tr>`;
+          }).join("") : `<tr><td colspan="6" class="mutedCell">Không có dữ liệu preview.</td></tr>`;
+        }
+        const errors = items.filter((x) => !x.ok).map((x, i) => `${i + 1}. ${x.url || ""}\n   -> ${x.error || "Unknown error"}`);
+        if (errBox) errBox.value = errors.join("\n\n");
+        if (errWrap) errWrap.style.display = errors.length ? "block" : "none";
+      }
+      function copyContentBatchErrors(){
+        const el = document.getElementById("content_bulk_errors");
+        if (!el || !String(el.value || "").trim()) return toastInfo("toast_content_modal", "ℹ️ Chưa có lỗi batch để copy.");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(el.value).then(() => {
+            toastSuccess("toast_content_modal", "✅ Đã copy danh sách lỗi batch.");
+          }).catch(() => {
+            el.select(); document.execCommand && document.execCommand("copy");
+            toastSuccess("toast_content_modal", "✅ Đã copy danh sách lỗi batch.");
+          });
+          return;
+        }
+        el.select();
+        try { document.execCommand && document.execCommand("copy"); } catch (e) {}
+        toastSuccess("toast_content_modal", "✅ Đã copy danh sách lỗi batch.");
+      }
+      function clearContentModal(){
+        const urlEl = document.getElementById("content_yt_url");
+        const notesEl = document.getElementById("content_add_notes");
+        const statusEl = document.getElementById("content_add_status");
+        const bulkEl = document.getElementById("content_bulk_urls");
+        if (urlEl) urlEl.value = "";
+        if (notesEl) notesEl.value = "";
+        if (statusEl) statusEl.value = "new";
+        if (bulkEl) bulkEl.value = "";
+        clearContentPreviewUi_();
+        clearContentBatchPreviewUi_();
+        setToastKind_("toast_content_modal", "", "");
+      }
+      function openContentModal(){
+        clearContentModal();
+        const m = getContentModal_();
+        if (m) m.show();
+        setTimeout(() => {
+          const el = document.getElementById("content_yt_url");
+          if (el) el.focus();
+        }, 80);
+      }
+      function closeContentModal(){
+        const m = getContentModal_();
+        if (m) m.hide();
+      }
+      function renderContentPreview_(res){
+        const r = res || {};
+        contentPreviewState = r;
+        const wrap = document.getElementById("content_preview_wrap");
+        if (wrap) wrap.style.display = "block";
+        const title = document.getElementById("content_preview_title");
+        const channel = document.getElementById("content_preview_channel");
+        const published = document.getElementById("content_preview_published");
+        const views = document.getElementById("content_preview_views");
+        const vid = document.getElementById("content_preview_video_id");
+        const thumb = document.getElementById("content_preview_thumb");
+        if (title) title.textContent = r.title || "—";
+        if (channel) channel.textContent = r.channel || "—";
+        if (published) published.textContent = r.published_at || "—";
+        if (views) views.textContent = formatNum_(r.views || 0);
+        if (vid) vid.textContent = r.youtube_video_id || "—";
+        if (thumb) {
+          thumb.innerHTML = r.thumbnail_url
+            ? `<a class="linkBtn" href="${escapeHtml(r.thumbnail_url)}" target="_blank" rel="noopener">Mở Thumbnail</a>`
+            : "—";
+        }
+      }
+      function fetchContentYoutubePreview(){
+        if (!startBusy("contentFetchPreview", "btn_content_fetch", "Đang fetch...")) return;
+        const url = String(document.getElementById("content_yt_url")?.value || "").trim();
+        if (!url) {
+          endBusy("contentFetchPreview", "btn_content_fetch");
+          return toastError("toast_content_modal", "❌ Vui lòng dán YouTube URL.");
+        }
+        apiCall("apiYoutubeVideoPreview", [url], (res)=>{
+          endBusy("contentFetchPreview", "btn_content_fetch");
+          renderContentPreview_(res || {});
+          toastSuccess("toast_content_modal", "✅ Đã fetch thông tin video.");
+        }, (msg)=>{
+          endBusy("contentFetchPreview", "btn_content_fetch");
+          clearContentPreviewUi_();
+          toastError("toast_content_modal", `❌ Fetch video thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function saveContentFromYoutube(){
+        if (!startBusy("contentSave", "btn_content_save", "Đang lưu...")) return;
+        const payload = {
+          youtube_url: String(document.getElementById("content_yt_url")?.value || "").trim(),
+          status: String(document.getElementById("content_add_status")?.value || "new").trim(),
+          notes: String(document.getElementById("content_add_notes")?.value || "").trim(),
+        };
+        if (!payload.youtube_url) {
+          endBusy("contentSave", "btn_content_save");
+          return toastError("toast_content_modal", "❌ Vui lòng dán YouTube URL.");
+        }
+        apiCall("apiAddContentFromYoutube", [payload], (res)=>{
+          endBusy("contentSave", "btn_content_save");
+          const r = res || {};
+          fetchContentPage_({ page: 1, silent: true });
+          if (r.mode === "duplicate") {
+            try {
+              const searchEl = document.getElementById("content_search");
+              if (searchEl) searchEl.value = String(r.youtube_video_id || "");
+              contentPageState.page = 1;
+              activateTab("content");
+              fetchContentPage_({ page: 1, silent: true });
+            } catch (e) {}
+            toastInfo("toast_content", `ℹ️ Video đã tồn tại trong Content (${escapeHtml(r.existing_content_id || "")}). Đã lọc theo video_id.`);
+            toastInfo("toast_content_modal", `ℹ️ Đã tồn tại: ${escapeHtml(r.existing_content_id || r.youtube_video_id || "")}`);
+            return;
+          }
+          closeContentModal();
+          clearContentModal();
+          toastSuccess("toast_content", `✅ Đã thêm Content: ${escapeHtml(r.id || "")}`);
+        }, (msg)=>{
+          endBusy("contentSave", "btn_content_save");
+          toastError("toast_content_modal", `❌ Lưu Content thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function saveManyContentFromYoutube(){
+        if (!startBusy("contentSaveMany", "btn_content_save_many", "Đang lưu hàng loạt...")) return;
+        const deduped = dedupeContentBulkInput({ silent: true });
+        const urlsText = String((deduped.urls || []).join("\n") || "").trim();
+        const status = String(document.getElementById("content_add_status")?.value || "new").trim();
+        const notes = String(document.getElementById("content_add_notes")?.value || "").trim();
+        if (!urlsText) {
+          endBusy("contentSaveMany", "btn_content_save_many");
+          return toastError("toast_content_modal", "❌ Vui lòng dán danh sách YouTube URL (mỗi dòng một link).");
+        }
+        apiCall("apiAddContentFromYoutubeBatch", [{ urls_text: urlsText, status, notes }], (res)=>{
+          endBusy("contentSaveMany", "btn_content_save_many");
+          const r = res || {};
+          fetchContentPage_({ page: 1, silent: true });
+          renderContentBatchPreview_({ items: (Array.isArray(r.results) ? r.results.map((x) => x.ok ? ({
+            ok: true,
+            url: x.url,
+            youtube_video_id: x.youtube_video_id,
+            title: x.id ? `Created: ${x.id}` : (x.existing_content_id ? `Duplicate: ${x.existing_content_id}` : ""),
+            channel: x.mode,
+            views: 0,
+            duplicate_in_content: x.mode === "duplicate",
+            duplicate_in_batch: false,
+          }) : ({ ok:false, url:x.url, error:x.error })) : []) });
+          const failedItems = Array.isArray(r.results) ? r.results.filter(x => !x.ok).slice(0, 3) : [];
+          const summary = `✅ Batch done • Created: ${Number(r.created||0)} • Duplicate: ${Number(r.duplicate||0)} • Failed: ${Number(r.failed||0)} / ${Number(r.total||0)}${deduped.removed ? ` • Deduped input: ${deduped.removed}` : ""}`;
+          toastInfo("toast_content", summary);
+          if (Number(r.failed || 0) > 0) {
+            const detail = failedItems.map((x) => `${x.url}: ${x.error}`).join(" | ");
+            toastError("toast_content_modal", `❌ Có lỗi khi batch add. ${escapeHtml(detail || "Xem summary trên list.")}`);
+            return;
+          }
+          if (Number(r.created || 0) > 0 || Number(r.duplicate || 0) > 0) {
+            closeContentModal();
+            clearContentModal();
+          }
+        }, (msg)=>{
+          endBusy("contentSaveMany", "btn_content_save_many");
+          toastError("toast_content_modal", `❌ Batch add thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function previewManyContentYoutube(){
+        if (!startBusy("contentPreviewMany", "btn_content_preview_many", "Đang preview...")) return;
+        const deduped = dedupeContentBulkInput({ silent: true });
+        const urlsText = String((deduped.urls || []).join("\n") || "").trim();
+        if (!urlsText) {
+          endBusy("contentPreviewMany", "btn_content_preview_many");
+          return toastError("toast_content_modal", "❌ Vui lòng dán danh sách YouTube URL (mỗi dòng một link).");
+        }
+        apiCall("apiYoutubeVideoPreviewBatch", [{ urls_text: urlsText }], (res)=>{
+          endBusy("contentPreviewMany", "btn_content_preview_many");
+          renderContentBatchPreview_(res || {});
+          const r = res || {};
+          toastInfo("toast_content_modal", `ℹ️ Preview xong • Ready: ${Number(r.preview_ready||0)} • Duplicate: ${Number(r.duplicate||0)} • Failed: ${Number(r.failed||0)}${deduped.removed ? ` • Deduped input: ${deduped.removed}` : ""}`);
+        }, (msg)=>{
+          endBusy("contentPreviewMany", "btn_content_preview_many");
+          clearContentBatchPreviewUi_();
+          toastError("toast_content_modal", `❌ Preview batch thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function getContentQuery_(overrides){
+        const o = overrides || {};
+        return {
+          page: o.page != null ? o.page : (contentPageState.page || 1),
+          pageSize: o.pageSize != null ? o.pageSize : Number(document.getElementById("content_page_size")?.value || contentPageState.pageSize || 10),
+          status: document.getElementById("content_status")?.value || "",
+          search: document.getElementById("content_search")?.value || "",
+          sortBy: document.getElementById("content_sort_by")?.value || "created_at",
+          sortDir: document.getElementById("content_sort_dir")?.value || "desc",
+        };
+      }
+      function contentStatusSelectHtml_(item){
+        const current = String(item && item.status || "new").trim().toLowerCase() || "new";
+        const options = ["new", "reviewed", "selected", "rejected"];
+        return `
+          <select class="statusInline" data-content-id="${escapeHtml(String(item && item.content_id || ""))}" data-prev="${escapeHtml(current)}" onchange="updateContentStatusInline(this)">
+            ${options.map((s) => `<option value="${s}" ${s === current ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        `;
+      }
+      function updateContentStatusInline(el){
+        const selectEl = el;
+        if (!selectEl) return;
+        const contentId = String(selectEl.dataset.contentId || "").trim();
+        const nextStatus = String(selectEl.value || "").trim();
+        const prevStatus = String(selectEl.dataset.prev || "").trim() || "new";
+        if (!contentId) {
+          toastError("toast_content", "❌ Thiếu content_id để cập nhật status.");
+          selectEl.value = prevStatus;
+          return;
+        }
+        if (nextStatus === prevStatus) return;
+        selectEl.disabled = true;
+        apiCall("apiUpdateContentStatus", [contentId, nextStatus], (res)=>{
+          const applied = String((res && res.status) || nextStatus).trim() || nextStatus;
+          selectEl.dataset.prev = applied;
+          selectEl.value = applied;
+          selectEl.disabled = false;
+          toastSuccess("toast_content", `✅ Đã cập nhật status: ${escapeHtml(contentId)} → ${escapeHtml(applied)}`);
+        }, (msg)=>{
+          selectEl.disabled = false;
+          selectEl.value = prevStatus;
+          toastError("toast_content", `❌ Cập nhật status thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function renderContentPage_(res){
+        const r = res || {};
+        contentPageState.page = Number(r.page || 1);
+        contentPageState.pageSize = Number(r.pageSize || 10);
+        contentPageState.totalPages = Number(r.totalPages || 1);
+        contentPageState.total = Number(r.total || 0);
+        const meta = document.getElementById("content_meta_line");
+        const body = document.getElementById("content_table_body");
+        const pager = document.getElementById("content_pager_info");
+        const prevBtn = document.getElementById("btn_content_prev");
+        const nextBtn = document.getElementById("btn_content_next");
+        const rows = Array.isArray(r.items) ? r.items : [];
+        const f = r.filtersEcho || {};
+
+        if (meta) {
+          const chips = [`<span class="softBadge">${contentPageState.total} content item(s)</span>`];
+          if (f.status) chips.push(`<span class="softBadge">Status: ${escapeHtml(f.status)}</span>`);
+          if (f.sortBy) chips.push(`<span class="softBadge">Sort: ${escapeHtml(f.sortBy)} (${escapeHtml(f.sortDir || "desc")})</span>`);
+          meta.innerHTML = chips.join("");
+        }
+
+        if (body) {
+          body.innerHTML = rows.length ? rows.map((it) => `
+            <tr>
+              <td class="mutedCell">${escapeHtml(it.created_at || "")}<div class="mini">${escapeHtml(it.content_id || "")}</div></td>
+              <td class="centerCell">${it.thumbnail_url ? `<a href="${escapeHtml(it.thumbnail_url)}" target="_blank" rel="noopener" class="thumbMini"><img src="${escapeHtml(it.thumbnail_url)}" alt="" loading="lazy" /></a>` : `<span class="mini">—</span>`}</td>
+              <td class="titleCell" title="${escapeHtml(it.title || "")}">${escapeHtml(it.title || "")}<div class="mini">${escapeHtml(it.youtube_video_id || "")}</div></td>
+              <td class="titleCell" title="${escapeHtml(it.channel || "")}">${escapeHtml(it.channel || "")}</td>
+              <td>${escapeHtml(it.published_at || "")}</td>
+              <td class="numCell">${formatNum_(it.views || 0)}</td>
+              <td>${contentStatusSelectHtml_(it)}</td>
+              <td>${it.youtube_url ? `<a class="linkBtn" href="${escapeHtml(it.youtube_url)}" target="_blank" rel="noopener">Open</a>` : ""}</td>
+            </tr>
+          `).join("") : tableStateRowHtml_(8, "empty", "Chưa có content", "Bấm 'Thêm Video' và dán link YouTube để tạo content đầu tiên.");
+        }
+
+        if (pager) pager.textContent = `Page ${contentPageState.page} / ${contentPageState.totalPages} • ${contentPageState.total} row(s)`;
+        if (prevBtn) prevBtn.disabled = contentPageState.page <= 1;
+        if (nextBtn) nextBtn.disabled = contentPageState.page >= contentPageState.totalPages;
+      }
+      function fetchContentPage_(opts){
+        const btnId = (opts && opts.btnId) || "";
+        const busyKey = (opts && opts.busyKey) || "";
+        if (busyKey && btnId) {
+          if (!startBusy(busyKey, btnId, (opts && opts.busyText) || "Đang tải...")) return;
+        }
+        const query = getContentQuery_({ page: (opts && opts.page) });
+        apiCall("apiListContentPage", [query], (res)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          renderContentPage_(res || {});
+          if (!(opts && opts.silent)) toastSuccess("toast_content", "✅ Đã tải danh sách content.");
+        }, (msg)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          setTableState_("content_table_body", 8, "error", "Không tải được danh sách content", msg);
+          toastError("toast_content", `❌ Tải danh sách content thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function refreshContentList(){
+        fetchContentPage_({ page: contentPageState.page || 1, btnId: "btn_content_refresh", busyKey: "contentRefresh", busyText: "Đang tải..." });
+      }
+      function applyContentFilters(){
+        contentPageState.page = 1;
+        contentPageState.pageSize = Number(document.getElementById("content_page_size")?.value || 10);
+        fetchContentPage_({ page: 1, silent: false });
+      }
+      function resetContentFilters(){
+        document.getElementById("content_status").value = "";
+        document.getElementById("content_search").value = "";
+        document.getElementById("content_sort_by").value = "created_at";
+        document.getElementById("content_sort_dir").value = "desc";
+        document.getElementById("content_page_size").value = "10";
+        contentPageState.page = 1;
+        fetchContentPage_({ page: 1, silent: false });
+      }
+      function changeContentPage(delta){
+        const next = Math.max(1, Math.min(contentPageState.totalPages || 1, (contentPageState.page || 1) + Number(delta || 0)));
+        if (next === contentPageState.page) return;
+        fetchContentPage_({ page: next, silent: false });
+      }
+
+      function initTasksFilters(){
+        const pageSize = document.getElementById("tasks_page_size");
+        const sortBy = document.getElementById("tasks_sort_by");
+        const sortDir = document.getElementById("tasks_sort_dir");
+        const showDone = document.getElementById("tasks_today_done_toggle");
+        if (pageSize && !pageSize.value) pageSize.value = "20";
+        if (sortBy && !sortBy.value) sortBy.value = "task_date";
+        if (sortDir && !sortDir.value) sortDir.value = "asc";
+        if (showDone && !showDone.value) showDone.value = "false";
+      }
+      function getTasksQuery_(overrides){
+        const o = overrides || {};
+        return {
+          page: o.page != null ? o.page : (tasksPageState.page || 1),
+          pageSize: o.pageSize != null ? o.pageSize : Number(document.getElementById("tasks_page_size")?.value || tasksPageState.pageSize || 20),
+          search: document.getElementById("tasks_search")?.value || "",
+          status: document.getElementById("tasks_status_filter")?.value || "",
+          task_type: document.getElementById("tasks_type_filter")?.value || "",
+          show_today_done: (document.getElementById("tasks_today_done_toggle")?.value || "false") === "true",
+          sortBy: document.getElementById("tasks_sort_by")?.value || "task_date",
+          sortDir: document.getElementById("tasks_sort_dir")?.value || "asc",
+        };
+      }
+      function taskStatusChipHtml_(status){
+        const s = String(status || "").toLowerCase();
+        const cls = s === "done" ? "green" : (s === "in_process" ? "blue" : "orange");
+        const label = s === "in_process" ? "In Process" : (s ? s.replace(/^./, c => c.toUpperCase()) : "—");
+        return `<span class="chip ${cls}" style="margin-left:0;">${escapeHtml(label)}</span>`;
+      }
+      function taskTypeLabel_(t){
+        return t === "video_content" ? "Video Content" : (t === "video_edit" ? "Video Edit" : (t || "—"));
+      }
+      function stripEntityIdPrefix_(label){
+        const s = String(label || "").trim();
+        return s.replace(/^[A-Z]+-[A-Z0-9-]+\s*\|\s*/i, "").trim() || s;
+      }
+      function taskDisplayIdeaLabel_(t){
+        return stripEntityIdPrefix_(t.idea_label || t.idea_id || "");
+      }
+      function taskDisplayContentLabel_(t){
+        return stripEntityIdPrefix_(t.source_content_label || t.source_content_id || "");
+      }
+      function taskRefLabel_(t){
+        if (t.idea_label || t.idea_id) return `Idea: ${taskDisplayIdeaLabel_(t) || t.idea_id || ""}`;
+        if (t.source_content_label || t.source_content_id) return `Content: ${taskDisplayContentLabel_(t) || t.source_content_id || ""}`;
+        return "—";
+      }
+      function taskTodayCardHtml_(t){
+        const id = escapeHtml(t.task_id || "");
+        const title = escapeHtml(t.title || "");
+        const desc = escapeHtml(t.description || "");
+        const ref = escapeHtml(taskRefLabel_(t));
+        const hasSourceLink = !!String(t.source_link || "").trim();
+        const sourceLinkBtn = hasSourceLink
+          ? `<button type="button" class="miniBtn blue" onclick="openTaskSourceLink('${id}')">Source</button>`
+          : "";
+        const channel = escapeHtml(t.channel || "—");
+        const type = escapeHtml(taskTypeLabel_(t.task_type));
+        const date = escapeHtml(t.task_date || "");
+        const isDone = String(t.status || "") === "done";
+        return `<div class="taskTodayCard">
+          <div class="taskTodayHead">
+            <div>
+              <div class="taskTodayTitle" title="${title}">${title}</div>
+              <div class="taskTodayMeta">${taskStatusChipHtml_(t.status)} <span class="chip blue">${type}</span> <span class="softBadge">${channel}</span> <span class="softBadge">${date}</span></div>
+            </div>
+            <div class="btnrow" style="margin-top:0; gap:6px;">
+              ${!isDone ? `<button type="button" class="miniBtn" onclick="markTaskDoneQuick('${id}')">Done</button>` : ""}
+              <button type="button" class="miniBtn blue" onclick="moveTaskToTomorrowQuick('${id}')">Tomorrow</button>
+              ${sourceLinkBtn}
+              <button type="button" class="miniBtn blue" onclick="openTaskModalForEdit('${id}')">Edit</button>
+              <button type="button" class="miniBtn danger" onclick="deleteTaskById('${id}')">Delete</button>
+            </div>
+          </div>
+          ${desc ? `<div class="taskTodayDesc">${desc}</div>` : ""}
+          <div class="taskTodayFoot">
+            <span class="softBadge">${escapeHtml(t.task_id || "")}</span>
+            <span class="softBadge" title="${ref}">${ref}</span>
+          </div>
+        </div>`;
+      }
+      function updateTasksSortHeaderUi_(sortBy, sortDir){
+        document.querySelectorAll("#panel-tasks th.sortableTh").forEach((th) => {
+          const key = th.dataset.sortKey || "";
+          const active = key === String(sortBy || "");
+          th.classList.toggle("active", active);
+          th.classList.toggle("desc", active && String(sortDir || "asc") === "desc");
+          const icon = th.querySelector(".sortIcon");
+          if (icon) icon.textContent = active ? (String(sortDir || "asc") === "desc" ? "↓" : "↑") : "↕";
+        });
+      }
+      function findTaskInState_(taskId){
+        const id = String(taskId || "");
+        const all = []
+          .concat(Array.isArray(tasksModuleState.today) ? tasksModuleState.today : [])
+          .concat(Array.isArray(tasksModuleState.others) ? tasksModuleState.others : []);
+        return all.find((x) => String(x.task_id || "") === id) || null;
+      }
+      function taskStatusSelectHtml_(task){
+        const current = String(task.status || "pending").toLowerCase();
+        const options = [
+          ["pending", "Pending"],
+          ["in_process", "In Process"],
+          ["done", "Done"],
+        ];
+        return `<select class="statusInline" data-task-id="${escapeHtml(task.task_id || "")}" data-prev="${escapeHtml(current)}" onchange="updateTaskStatusInline(this)">
+          ${options.map(([v,l]) => `<option value="${v}" ${v===current?"selected":""}>${l}</option>`).join("")}
+        </select>`;
+      }
+      function taskRowActionsHtml_(task){
+        const id = escapeHtml(task.task_id || "");
+        return `<div class="btnrow" style="margin-top:0; gap:6px;">
+          <button type="button" class="miniBtn blue" onclick="openTaskModalForEdit('${id}')">Edit</button>
+          <button type="button" class="miniBtn danger" onclick="deleteTaskById('${id}')">Delete</button>
+        </div>`;
+      }
+      function renderTasksModule_(res){
+        const r = res || {};
+        const today = (r.today && Array.isArray(r.today.items)) ? r.today.items : [];
+        const othersWrap = r.others || {};
+        const others = Array.isArray(othersWrap.items) ? othersWrap.items : [];
+        tasksModuleState.today = today;
+        tasksModuleState.others = others;
+        tasksModuleState.todayDate = String(r.today_date || "");
+        tasksPageState.page = Number(othersWrap.page || 1);
+        tasksPageState.pageSize = Number(othersWrap.pageSize || 20);
+        tasksPageState.totalPages = Number(othersWrap.totalPages || 1);
+        tasksPageState.total = Number(othersWrap.total || 0);
+
+        const meta = document.getElementById("tasks_meta_line");
+        const todaySummary = document.getElementById("tasks_today_summary");
+        const othersSummary = document.getElementById("tasks_others_summary");
+        const todayCards = document.getElementById("tasks_today_cards");
+        const othersBody = document.getElementById("tasks_others_body");
+        const pagerInfo = document.getElementById("tasks_pager_info");
+        const prevBtn = document.getElementById("btn_tasks_prev");
+        const nextBtn = document.getElementById("btn_tasks_next");
+        const f = r.filtersEcho || {};
+
+        if (meta) {
+          const chips = [
+            `<span class="softBadge">Today: ${escapeHtml(r.today_date || "")}</span>`,
+            `<span class="softBadge">${today.length} task hôm nay (visible)</span>`,
+            `<span class="softBadge">${tasksPageState.total} task khác</span>`,
+          ];
+          if (f.task_type) chips.push(`<span class="softBadge">Type: ${escapeHtml(f.task_type)}</span>`);
+          if (f.status) chips.push(`<span class="softBadge">Status: ${escapeHtml(f.status)}</span>`);
+          meta.innerHTML = chips.join("");
+        }
+        updateTasksSortHeaderUi_(f.sortBy || "task_date", f.sortDir || "asc");
+        if (todaySummary) {
+          const hidden = Number((r.today && r.today.hidden_done_count) || 0);
+          todaySummary.textContent = hidden > 0
+            ? `${Number((r.today && r.today.total_open) || 0)} open • ${hidden} done hidden`
+            : `${Number((r.today && r.today.total_open) || 0)} open • done visible: ${Number((r.today && r.today.total_done) || 0)}`;
+        }
+        if (othersSummary) othersSummary.textContent = `${tasksPageState.total} item(s)`;
+
+        if (todayCards) {
+          todayCards.innerHTML = today.length
+            ? today.map((t) => taskTodayCardHtml_(t)).join("")
+            : `<div class="taskTodayEmpty"><strong>Không có task hôm nay</strong><div class="mini" style="margin-top:6px;">Thêm task mới hoặc bật hiển thị task done.</div></div>`;
+        }
+
+        if (othersBody) {
+          othersBody.innerHTML = others.length ? others.map((t) => `
+            <tr>
+              <td>${escapeHtml(t.task_date || "")}</td>
+              <td class="titleCell" title="${escapeHtml(t.title || "")}">${escapeHtml(t.title || "")}<div class="mini">${escapeHtml(t.task_id || "")}</div></td>
+              <td>${taskStatusSelectHtml_(t)}</td>
+              <td>${escapeHtml(taskTypeLabel_(t.task_type))}</td>
+              <td>${escapeHtml(t.channel || "")}</td>
+              <td>${taskRowActionsHtml_(t)}</td>
+            </tr>
+          `).join("") : tableStateRowHtml_(6, "empty", "Không có task khác", "Thử reset filter hoặc thêm task.");
+        }
+
+        if (pagerInfo) pagerInfo.textContent = `Page ${tasksPageState.page} / ${tasksPageState.totalPages} • ${tasksPageState.total} row(s)`;
+        if (prevBtn) prevBtn.disabled = tasksPageState.page <= 1;
+        if (nextBtn) nextBtn.disabled = tasksPageState.page >= tasksPageState.totalPages;
+      }
+      function fetchTasksModule_(opts){
+        const btnId = (opts && opts.btnId) || "";
+        const busyKey = (opts && opts.busyKey) || "";
+        if (busyKey && btnId) {
+          if (!startBusy(busyKey, btnId, (opts && opts.busyText) || "Đang tải...")) return;
+        }
+        setTaskTodayCardsState_("loading", "Đang tải task hôm nay…");
+        setTableState_("tasks_others_body", 6, "loading", "Đang tải task còn lại…");
+        const query = getTasksQuery_({ page: (opts && opts.page) });
+        apiCall("apiListTasksModule", [query], (res)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          renderTasksModule_(res || {});
+          if (!(opts && opts.silent)) toastSuccess("toast_tasks", "✅ Đã tải danh sách task.");
+        }, (msg)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          setTaskTodayCardsState_("error", "Không tải được task hôm nay", msg);
+          setTableState_("tasks_others_body", 6, "error", "Không tải được task còn lại", msg);
+          toastError("toast_tasks", `❌ Tải Task module thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function refreshTasksModule(){
+        fetchTasksModule_({ page: tasksPageState.page || 1, btnId: "btn_tasks_refresh", busyKey: "tasksRefresh", busyText: "Đang tải..." });
+      }
+      function applyTasksFilters(){
+        tasksPageState.page = 1;
+        tasksPageState.pageSize = Number(document.getElementById("tasks_page_size")?.value || 20);
+        fetchTasksModule_({ page: 1, silent: false });
+      }
+      function resetTasksFilters(){
+        document.getElementById("tasks_search").value = "";
+        document.getElementById("tasks_type_filter").value = "";
+        document.getElementById("tasks_status_filter").value = "";
+        document.getElementById("tasks_today_done_toggle").value = "false";
+        document.getElementById("tasks_sort_by").value = "task_date";
+        document.getElementById("tasks_sort_dir").value = "asc";
+        document.getElementById("tasks_page_size").value = "20";
+        tasksPageState.page = 1;
+        fetchTasksModule_({ page: 1, silent: false });
+      }
+      function changeTasksPage(delta){
+        const next = Math.max(1, Math.min(tasksPageState.totalPages || 1, (tasksPageState.page || 1) + Number(delta || 0)));
+        if (next === tasksPageState.page) return;
+        fetchTasksModule_({ page: next, silent: false });
+      }
+      function setTasksSort(sortBy){
+        const sortByEl = document.getElementById("tasks_sort_by");
+        const sortDirEl = document.getElementById("tasks_sort_dir");
+        if (!sortByEl || !sortDirEl) return;
+        const currentBy = String(sortByEl.value || "");
+        const currentDir = String(sortDirEl.value || "asc");
+        if (currentBy === sortBy) {
+          sortDirEl.value = currentDir === "asc" ? "desc" : "asc";
+        } else {
+          sortByEl.value = sortBy;
+          sortDirEl.value = (sortBy === "task_date" || sortBy === "updated_at") ? "desc" : "asc";
+        }
+        tasksPageState.page = 1;
+        fetchTasksModule_({ page: 1, silent: false });
+      }
+      function getTaskModal_(){
+        const el = document.getElementById("taskModal");
+        if (!el || typeof bootstrap === "undefined" || !bootstrap.Modal) return null;
+        return bootstrap.Modal.getOrCreateInstance(el);
+      }
+      function syncTaskTypeSections(){
+        const type = document.getElementById("task_type")?.value || "video_content";
+        const contentSec = document.getElementById("task_section_video_content");
+        const editSec = document.getElementById("task_section_video_edit");
+        if (contentSec) contentSec.style.display = (type === "video_content") ? "" : "none";
+        if (editSec) editSec.style.display = (type === "video_edit") ? "" : "none";
+      }
+      function resetTaskLookupSelections_(){
+        const ideaSel = document.getElementById("task_idea_select");
+        const contentSel = document.getElementById("task_content_select");
+        if (ideaSel) ideaSel.innerHTML = `<option value="">-- No idea linked --</option>`;
+        if (contentSel) contentSel.innerHTML = `<option value="">-- No source content linked --</option>`;
+        document.getElementById("task_idea_selected").textContent = "—";
+        document.getElementById("task_content_selected").textContent = "—";
+        const quickList = document.getElementById("task_content_quicklist");
+        if (quickList) { quickList.style.display = "none"; quickList.innerHTML = ""; }
+        const openBtn = document.getElementById("btn_task_content_open_source");
+        if (openBtn) { openBtn.style.display = "none"; openBtn.dataset.url = ""; }
+        const pickerInput = document.getElementById("task_content_picker_input");
+        if (pickerInput) pickerInput.value = "";
+        renderTaskContentPickerMenu_([]);
+        closeTaskContentPicker();
+        tasksModuleState.lookupIdeas = [];
+        tasksModuleState.lookupContent = [];
+      }
+      function openTaskContentPicker(){
+        const menu = document.getElementById("task_content_picker_menu");
+        if (!menu) return;
+        menu.style.display = "";
+        if (!Array.isArray(tasksModuleState.lookupContent) || tasksModuleState.lookupContent.length === 0) {
+          taskLookupContent({ silent: true });
+        }
+        filterTaskContentPickerOptions_();
+      }
+      function closeTaskContentPicker(){
+        const menu = document.getElementById("task_content_picker_menu");
+        if (!menu) return;
+        menu.style.display = "none";
+      }
+      function toggleTaskContentPicker(){
+        const menu = document.getElementById("task_content_picker_menu");
+        if (!menu) return;
+        if (menu.style.display === "none" || !menu.style.display) {
+          openTaskContentPicker();
+        } else {
+          closeTaskContentPicker();
+        }
+      }
+      function taskContentPickerSelectedId_(){
+        return String(document.getElementById("task_content_select")?.value || "");
+      }
+      function renderTaskContentPickerMenu_(items){
+        const menu = document.getElementById("task_content_picker_menu");
+        if (!menu) return;
+        const selectedId = taskContentPickerSelectedId_();
+        const rows = Array.isArray(items) ? items : [];
+        if (!rows.length) {
+          menu.innerHTML = `<div class="lookupEmpty">Không có content phù hợp. Hãy bấm <b>Load Content</b> hoặc đổi từ khóa tìm kiếm.</div>`;
+          return;
+        }
+        menu.innerHTML = rows.map((x) => {
+          const id = String(x.id || "");
+          const title = stripEntityIdPrefix_(x.label || x.id || "");
+          const channel = String(x.channel || "");
+          const published = String(x.published_at || "");
+          const activeCls = id && id === selectedId ? " active" : "";
+          return `<div class="lookupOption${activeCls}" onclick="selectTaskContentById('${escapeHtml(id)}')">
+            <div style="min-width:0; flex:1 1 auto;">
+              <div class="lookupOptionText" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+              <div class="lookupOptionMeta">
+                ${channel ? `<span>${escapeHtml(channel)}</span>` : ""}
+                ${published ? `<span>${escapeHtml(published)}</span>` : ""}
+              </div>
+            </div>
+            <div class="btnrow" style="margin-top:0; gap:6px;">
+              ${x.youtube_url ? `<button type="button" class="miniBtn blue" onclick="event.stopPropagation();openUrlFromTaskLookup('${encodeURIComponent(String(x.youtube_url||""))}')">Source</button>` : ""}
+              <button type="button" class="miniBtn" onclick="event.stopPropagation();selectTaskContentById('${escapeHtml(id)}')">Chọn</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+      function filterTaskContentPickerOptions_(){
+        const q = String(document.getElementById("task_content_picker_input")?.value || "").trim().toLowerCase();
+        const all = Array.isArray(tasksModuleState.lookupContent) ? tasksModuleState.lookupContent : [];
+        const filtered = !q ? all : all.filter((x) => {
+          const hay = [
+            String(x.title || ""),
+            String(x.label || ""),
+            String(x.youtube_video_id || ""),
+            String(x.channel || ""),
+          ].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+        renderTaskContentPickerMenu_(filtered);
+      }
+      function syncTaskContentPickerInputFromSelect_(){
+        const sel = document.getElementById("task_content_select");
+        const input = document.getElementById("task_content_picker_input");
+        if (!sel || !input) return;
+        const opt = sel.options[sel.selectedIndex];
+        input.value = sel.value ? String(opt?.dataset?.label || opt?.textContent || "") : "";
+        filterTaskContentPickerOptions_();
+      }
+      function scheduleTaskLookupIdeas_(){
+        const q = String(document.getElementById("task_idea_query")?.value || "").trim();
+        if (tasksModuleState.lookupIdeasTimer) clearTimeout(tasksModuleState.lookupIdeasTimer);
+        if (!q) return;
+        tasksModuleState.lookupIdeasTimer = setTimeout(() => taskLookupIdeas({ silent: true }), 320);
+      }
+      function scheduleTaskLookupContent_(){
+        const q = String(document.getElementById("task_content_query")?.value || "").trim();
+        if (tasksModuleState.lookupContentTimer) clearTimeout(tasksModuleState.lookupContentTimer);
+        if (!q) return;
+        tasksModuleState.lookupContentTimer = setTimeout(() => taskLookupContent({ silent: true }), 320);
+      }
+      function clearTaskModal(){
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        set("task_edit_id", "");
+        set("task_date", todayStr());
+        set("task_type", "video_content");
+        set("task_status", "pending");
+        set("task_channel", "Podcast");
+        set("task_title", "");
+        set("task_description", "");
+        set("task_hashtags", "");
+        set("task_transcript", "");
+        set("task_video_link", "");
+        set("task_source_link", "");
+        set("task_tags", "");
+        set("task_notes", "");
+        set("task_idea_query", "");
+        set("task_content_query", "");
+        set("task_modal_title", "");
+        document.getElementById("task_modal_title").textContent = "Thêm Task";
+        resetTaskLookupSelections_();
+        syncTaskTypeSections();
+        setToastKind_("toast_task_modal", "", "");
+      }
+      function openTaskModalForCreate(){
+        clearTaskModal();
+        const m = getTaskModal_();
+        if (m) m.show();
+        setTimeout(() => { const el = document.getElementById("task_title"); if (el) el.focus(); }, 80);
+      }
+      function fillTaskLookupOptions_(selectId, items, kind){
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const placeholder = kind === "idea" ? "-- No idea linked --" : "-- No source content linked --";
+        sel.innerHTML = `<option value="">${placeholder}</option>` + (items || []).map((x) => {
+          const rawLabel = String(x.label || x.id || "");
+          const label = kind === "content" ? stripEntityIdPrefix_(rawLabel) : rawLabel;
+          const extra = kind === "idea"
+            ? ` data-label="${escapeHtml(label)}" data-raw-label="${escapeHtml(rawLabel)}"`
+            : ` data-label="${escapeHtml(label)}" data-raw-label="${escapeHtml(rawLabel)}" data-url="${escapeHtml(String(x.youtube_url || ""))}"`;
+          return `<option value="${escapeHtml(String(x.id || ""))}"${extra}>${escapeHtml(label)}</option>`;
+        }).join("");
+        if (kind === "content") {
+          renderTaskContentPickerMenu_(items || []);
+          syncTaskContentPickerInputFromSelect_();
+        }
+      }
+      function renderTaskContentQuickList_(items){
+        const box = document.getElementById("task_content_quicklist");
+        if (!box) return;
+        const rows = (items || []).slice(0, 8);
+        if (!rows.length) {
+          box.style.display = "none";
+          box.innerHTML = "";
+          return;
+        }
+        box.style.display = "";
+        box.innerHTML = `
+          <div class="mini" style="margin-bottom:8px;"><b>Content gợi ý (bạn có thể mở source trước khi chọn)</b></div>
+          <div class="pickList">
+            ${rows.map((x) => {
+              const id = String(x.id || "");
+              const label = stripEntityIdPrefix_(x.label || x.id || "");
+              const url = String(x.youtube_url || "");
+              return `<div class="pickItem">
+                <div class="pickItemText" title="${escapeHtml(label)}">${escapeHtml(label)}</div>
+                <div class="btnrow" style="margin-top:0; gap:6px;">
+                  ${url ? `<button type="button" class="miniBtn blue" onclick="openUrlFromTaskLookup('${encodeURIComponent(url)}')">Source</button>` : ""}
+                  <button type="button" class="miniBtn" onclick="selectTaskContentById('${escapeHtml(id)}')">Chọn</button>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>`;
+      }
+      function taskLookupIdeas(opts){
+        const q = String(document.getElementById("task_idea_query")?.value || "").trim();
+        const o = opts || {};
+        apiCall("apiTaskLookupIdeas", [q], (res)=>{
+          const items = Array.isArray(res && res.items) ? res.items : [];
+          tasksModuleState.lookupIdeas = items;
+          fillTaskLookupOptions_("task_idea_select", items, "idea");
+          if (!o.silent) toastSuccess("toast_task_modal", `✅ Loaded ${items.length} ideas.`);
+        }, (msg)=>{ if (!o.silent) toastError("toast_task_modal", `❌ Load ideas failed: ${escapeHtml(msg)}`); });
+      }
+      function taskLookupContent(opts){
+        const q = String(document.getElementById("task_content_query")?.value || "").trim();
+        const o = opts || {};
+        apiCall("apiTaskLookupContent", [q], (res)=>{
+          const items = Array.isArray(res && res.items) ? res.items : [];
+          tasksModuleState.lookupContent = items;
+          fillTaskLookupOptions_("task_content_select", items, "content");
+          renderTaskContentQuickList_(items);
+          if (!o.silent) toastSuccess("toast_task_modal", `✅ Loaded ${items.length} content items.`);
+        }, (msg)=>{ if (!o.silent) toastError("toast_task_modal", `❌ Load content failed: ${escapeHtml(msg)}`); });
+      }
+      function taskPickIdea(){
+        const sel = document.getElementById("task_idea_select");
+        const out = document.getElementById("task_idea_selected");
+        if (!sel || !out) return;
+        const opt = sel.options[sel.selectedIndex];
+        out.textContent = sel.value ? (opt ? opt.textContent : sel.value) : "—";
+      }
+      function taskPickContent(){
+        const sel = document.getElementById("task_content_select");
+        const out = document.getElementById("task_content_selected");
+        const sourceLink = document.getElementById("task_source_link");
+        const openBtn = document.getElementById("btn_task_content_open_source");
+        if (!sel || !out) return;
+        const opt = sel.options[sel.selectedIndex];
+        out.textContent = sel.value ? (opt ? (opt.dataset?.label || opt.textContent || sel.value) : sel.value) : "—";
+        const url = (opt && opt.dataset && opt.dataset.url) ? String(opt.dataset.url) : "";
+        if (sourceLink && url && !sourceLink.value) sourceLink.value = url;
+        if (openBtn) {
+          openBtn.dataset.url = url || "";
+          openBtn.style.display = url ? "" : "none";
+        }
+        syncTaskContentPickerInputFromSelect_();
+      }
+      function selectTaskContentById(contentId){
+        const sel = document.getElementById("task_content_select");
+        if (!sel) return;
+        sel.value = String(contentId || "");
+        taskPickContent();
+        closeTaskContentPicker();
+      }
+      function openUrlFromTaskLookup(encodedUrl){
+        let u = "";
+        try { u = decodeURIComponent(String(encodedUrl || "")); } catch (e) { u = String(encodedUrl || ""); }
+        u = String(u || "").trim();
+        if (!u) return;
+        window.open(u, "_blank");
+      }
+      function openTaskSelectedContentSource(){
+        const btn = document.getElementById("btn_task_content_open_source");
+        const url = String(btn?.dataset?.url || "").trim();
+        if (!url) return toastInfo("toast_task_modal", "Chưa có source link cho content này.");
+        window.open(url, "_blank");
+      }
+      function taskPayloadFromModal_(){
+        const type = document.getElementById("task_type").value;
+        const ideaSel = document.getElementById("task_idea_select");
+        const contentSel = document.getElementById("task_content_select");
+        const ideaOpt = ideaSel && ideaSel.selectedIndex >= 0 ? ideaSel.options[ideaSel.selectedIndex] : null;
+        const contentOpt = contentSel && contentSel.selectedIndex >= 0 ? contentSel.options[contentSel.selectedIndex] : null;
+        return {
+          task_id: document.getElementById("task_edit_id").value.trim(),
+          task_date: document.getElementById("task_date").value,
+          task_type: type,
+          title: document.getElementById("task_title").value.trim(),
+          description: document.getElementById("task_description").value.trim(),
+          status: document.getElementById("task_status").value,
+          channel: document.getElementById("task_channel").value,
+          hashtags: document.getElementById("task_hashtags").value.trim(),
+          transcript: document.getElementById("task_transcript").value.trim(),
+          idea_id: type === "video_content" ? (ideaSel?.value || "") : "",
+          idea_label: type === "video_content" ? (ideaOpt?.textContent || "") : "",
+          source_content_id: type === "video_edit" ? (contentSel?.value || "") : "",
+          source_content_label: type === "video_edit" ? (contentOpt?.textContent || "") : "",
+          source_link: type === "video_edit" ? document.getElementById("task_source_link").value.trim() : "",
+          video_link: document.getElementById("task_video_link").value.trim(),
+          tags: type === "video_edit" ? document.getElementById("task_tags").value.trim() : "",
+          notes: document.getElementById("task_notes").value.trim(),
+        };
+      }
+      function populateTaskModalFromTask_(t){
+        clearTaskModal();
+        if (!t) return;
+        document.getElementById("task_edit_id").value = t.task_id || "";
+        document.getElementById("task_modal_title").textContent = `Edit Task • ${t.task_id || ""}`;
+        document.getElementById("task_date").value = t.task_date || todayStr();
+        document.getElementById("task_type").value = t.task_type || "video_content";
+        document.getElementById("task_status").value = t.status || "pending";
+        document.getElementById("task_channel").value = t.channel || "Other";
+        document.getElementById("task_title").value = t.title || "";
+        document.getElementById("task_description").value = t.description || "";
+        document.getElementById("task_hashtags").value = t.hashtags || "";
+        document.getElementById("task_transcript").value = t.transcript || "";
+        document.getElementById("task_video_link").value = t.video_link || "";
+        document.getElementById("task_source_link").value = t.source_link || "";
+        document.getElementById("task_tags").value = t.tags || "";
+        document.getElementById("task_notes").value = t.notes || "";
+        syncTaskTypeSections();
+
+        if (t.idea_id || t.idea_label) {
+          fillTaskLookupOptions_("task_idea_select", [{ id: t.idea_id || "", label: t.idea_label || t.idea_id || "" }], "idea");
+          document.getElementById("task_idea_select").value = t.idea_id || "";
+          taskPickIdea();
+        }
+        if (t.source_content_id || t.source_content_label) {
+          fillTaskLookupOptions_("task_content_select", [{ id: t.source_content_id || "", label: t.source_content_label || t.source_content_id || "", youtube_url: t.source_link || "" }], "content");
+          document.getElementById("task_content_select").value = t.source_content_id || "";
+          renderTaskContentQuickList_([{ id: t.source_content_id || "", label: t.source_content_label || t.source_content_id || "", youtube_url: t.source_link || "" }]);
+          taskPickContent();
+        }
+      }
+      function openTaskModalForEdit(taskId){
+        const t = findTaskInState_(taskId);
+        if (!t) return toastError("toast_tasks", `❌ Không tìm thấy task trong state: ${escapeHtml(taskId)}`);
+        populateTaskModalFromTask_(t);
+        const m = getTaskModal_();
+        if (m) m.show();
+      }
+      function saveTaskFromModal(){
+        if (!startBusy("taskSave", "btn_task_save", "Đang lưu...")) return;
+        const payload = taskPayloadFromModal_();
+        const isEdit = !!payload.task_id;
+        const apiName = isEdit ? "apiUpdateTask" : "apiAddTask";
+        apiCall(apiName, [payload], (res)=>{
+          endBusy("taskSave", "btn_task_save");
+          const id = (res && (res.task_id || payload.task_id)) || "";
+          closeTaskModalAfterSave_();
+          fetchTasksModule_({ page: 1, silent: true });
+          toastSuccess("toast_tasks", `✅ ${isEdit ? "Đã cập nhật" : "Đã thêm"} task: ${escapeHtml(id)}`);
+        }, (msg)=>{
+          endBusy("taskSave", "btn_task_save");
+          toastError("toast_task_modal", `❌ Lưu task thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function closeTaskModalAfterSave_(){
+        const m = getTaskModal_();
+        if (m) m.hide();
+        clearTaskModal();
+      }
+      function updateTaskStatusInline(el){
+        const selectEl = el;
+        if (!selectEl) return;
+        const taskId = String(selectEl.dataset.taskId || "").trim();
+        const prevStatus = String(selectEl.dataset.prev || "pending");
+        const nextStatus = String(selectEl.value || "").trim();
+        if (!taskId || nextStatus === prevStatus) return;
+        const row = findTaskInState_(taskId);
+        if (!row) {
+          selectEl.value = prevStatus;
+          return toastError("toast_tasks", "❌ Không tìm thấy task để update status.");
+        }
+        selectEl.disabled = true;
+        apiCall("apiUpdateTask", [{ ...row, task_id: taskId, status: nextStatus }], ()=>{
+          selectEl.disabled = false;
+          selectEl.dataset.prev = nextStatus;
+          fetchTasksModule_({ page: tasksPageState.page || 1, silent: true });
+          toastSuccess("toast_tasks", `✅ Đã cập nhật status task: ${escapeHtml(taskId)}`);
+        }, (msg)=>{
+          selectEl.disabled = false;
+          selectEl.value = prevStatus;
+          toastError("toast_tasks", `❌ Update status thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function markTaskDoneQuick(taskId){
+        const row = findTaskInState_(taskId);
+        if (!row) return toastError("toast_tasks", "❌ Không tìm thấy task.");
+        if (String(row.status || "") === "done") return;
+        apiCall("apiUpdateTask", [{ ...row, task_id: taskId, status: "done" }], ()=>{
+          fetchTasksModule_({ page: tasksPageState.page || 1, silent: true });
+          toastSuccess("toast_tasks", `✅ Đã đánh dấu done: ${escapeHtml(taskId)}`);
+        }, (msg)=>toastError("toast_tasks", `❌ Không thể mark done: ${escapeHtml(msg)}`));
+      }
+      function moveTaskToTomorrowQuick(taskId){
+        const row = findTaskInState_(taskId);
+        if (!row) return toastError("toast_tasks", "❌ Không tìm thấy task.");
+        const nextDate = addDaysToIsoDate_(row.task_date || tasksModuleState.todayDate || todayStr(), 1);
+        apiCall("apiUpdateTask", [{ ...row, task_id: taskId, task_date: nextDate }], ()=>{
+          fetchTasksModule_({ page: tasksPageState.page || 1, silent: true });
+          toastSuccess("toast_tasks", `✅ Đã dời task sang ngày mai (${escapeHtml(nextDate)})`);
+        }, (msg)=>toastError("toast_tasks", `❌ Không thể dời task: ${escapeHtml(msg)}`));
+      }
+      function openTaskSourceLink(taskId){
+        const row = findTaskInState_(taskId);
+        const url = String(row && row.source_link || "").trim();
+        if (!url) return toastInfo("toast_tasks", "Task này chưa có source link.");
+        window.open(url, "_blank");
+      }
+      function deleteTaskById(taskId){
+        const id = String(taskId || "").trim();
+        if (!id) return;
+        const ok = confirm(`Xóa task ${id}?\nHành động này là hard delete.`);
+        if (!ok) return;
+        apiCall("apiDeleteTask", [id], ()=>{
+          fetchTasksModule_({ page: tasksPageState.page || 1, silent: true });
+          toastSuccess("toast_tasks", `✅ Đã xóa task: ${escapeHtml(id)}`);
+        }, (msg)=>toastError("toast_tasks", `❌ Xóa task thất bại: ${escapeHtml(msg)}`));
+      }
 
       function addIdea(){
         if (!startBusy("addIdea", "btn_add_idea", "Adding...")) return;
@@ -946,7 +2712,9 @@
         };
         apiCall("apiAddIdea", [payload], (res)=>{
           endBusy("addIdea", "btn_add_idea");
-          toastSuccess("toast_quick", `✅ Idea added: ${escapeHtml(res.id || "")}`);
+          fetchIdeasPage_({ page: 1, silent: true });
+          closeIdeaModal();
+          toastSuccess("toast_ideas", `✅ Đã thêm idea: ${escapeHtml(res.id || "")}`);
           clearIdea();
         }, (msg)=>{
           endBusy("addIdea", "btn_add_idea");
@@ -956,6 +2724,152 @@
       function clearIdea(){
         ["idea_topic","idea_hook","idea_notes","idea_link","idea_tags"].forEach(id => document.getElementById(id).value = "");
         document.getElementById("idea_priority").value = 3;
+      }
+
+      function initIdeasFilters(){
+        const pageSize = document.getElementById("ideas_page_size");
+        if (pageSize && !pageSize.value) pageSize.value = "10";
+      }
+      function getIdeaModal_(){
+        const el = document.getElementById("ideaAddModal");
+        if (!el || typeof bootstrap === "undefined" || !bootstrap.Modal) return null;
+        return bootstrap.Modal.getOrCreateInstance(el);
+      }
+      function openIdeaModal(){
+        clearIdea();
+        const m = getIdeaModal_();
+        if (m) m.show();
+        setTimeout(() => {
+          const topic = document.getElementById("idea_topic");
+          if (topic) topic.focus();
+        }, 80);
+      }
+      function closeIdeaModal(){
+        const m = getIdeaModal_();
+        if (m) m.hide();
+      }
+      function getIdeasQuery_(overrides){
+        const o = overrides || {};
+        return {
+          page: o.page != null ? o.page : (ideasPageState.page || 1),
+          pageSize: o.pageSize != null ? o.pageSize : Number(document.getElementById("ideas_page_size")?.value || ideasPageState.pageSize || 10),
+          channel: document.getElementById("ideas_channel")?.value || "",
+          status: document.getElementById("ideas_status")?.value || "",
+          search: document.getElementById("ideas_search")?.value || "",
+          sortBy: "created_at",
+          sortDir: "desc",
+        };
+      }
+      function ideaStatusSelectHtml_(item){
+        const current = String(item && item.status || "backlog").trim().toLowerCase() || "backlog";
+        const options = ["backlog", "scripted", "produced", "posted", "dropped"];
+        return `
+          <select class="statusInline" data-idea-id="${escapeHtml(String(item && item.idea_id || ""))}" data-prev="${escapeHtml(current)}" onchange="updateIdeaStatusInline(this)">
+            ${options.map((s) => `<option value="${s}" ${s === current ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        `;
+      }
+      function updateIdeaStatusInline(el){
+        const selectEl = el;
+        if (!selectEl) return;
+        const ideaId = String(selectEl.dataset.ideaId || "").trim();
+        const nextStatus = String(selectEl.value || "").trim();
+        const prevStatus = String(selectEl.dataset.prev || "").trim() || "backlog";
+        if (!ideaId) {
+          toastError("toast_ideas", "❌ Thiếu idea_id để cập nhật status.");
+          selectEl.value = prevStatus;
+          return;
+        }
+        if (nextStatus === prevStatus) return;
+        selectEl.disabled = true;
+        apiCall("apiUpdateIdeaStatus", [ideaId, nextStatus], (res)=>{
+          const applied = String((res && res.status) || nextStatus).trim() || nextStatus;
+          selectEl.dataset.prev = applied;
+          selectEl.value = applied;
+          selectEl.disabled = false;
+          toastSuccess("toast_ideas", `✅ Đã cập nhật status: ${escapeHtml(ideaId)} → ${escapeHtml(applied)}`);
+        }, (msg)=>{
+          selectEl.disabled = false;
+          selectEl.value = prevStatus;
+          toastError("toast_ideas", `❌ Cập nhật status thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function renderIdeasPage_(res){
+        const r = res || {};
+        ideasPageState.page = Number(r.page || 1);
+        ideasPageState.pageSize = Number(r.pageSize || 10);
+        ideasPageState.totalPages = Number(r.totalPages || 1);
+        ideasPageState.total = Number(r.total || 0);
+        const meta = document.getElementById("ideas_meta_line");
+        const body = document.getElementById("ideas_table_body");
+        const pager = document.getElementById("ideas_pager_info");
+        const prevBtn = document.getElementById("btn_ideas_prev");
+        const nextBtn = document.getElementById("btn_ideas_next");
+        const rows = Array.isArray(r.items) ? r.items : [];
+        const f = r.filtersEcho || {};
+
+        if (meta) {
+          const chips = [`<span class="softBadge">${ideasPageState.total} idea(s)</span>`];
+          if (f.channel) chips.push(`<span class="softBadge">Channel: ${escapeHtml(f.channel)}</span>`);
+          if (f.status) chips.push(`<span class="softBadge">Status: ${escapeHtml(f.status)}</span>`);
+          meta.innerHTML = chips.join("");
+        }
+
+        if (body) {
+          body.innerHTML = rows.length ? rows.map((it) => `
+            <tr>
+              <td class="mutedCell">${escapeHtml(it.created_at || "")}<div class="mini">${escapeHtml(it.idea_id || "")}</div></td>
+              <td class="titleCell" title="${escapeHtml(it.topic || "")}">${escapeHtml(it.topic || "")}</td>
+              <td class="titleCell" title="${escapeHtml(it.hook || "")}">${escapeHtml(it.hook || "")}</td>
+              <td>${escapeHtml(it.channel || "")}</td>
+              <td>${ideaStatusSelectHtml_(it)}</td>
+              <td class="numCell">${formatNum_(it.priority)}</td>
+              <td class="titleCell" title="${escapeHtml(it.tags || "")}">${escapeHtml(it.tags || "")}</td>
+            </tr>
+          `).join("") : tableStateRowHtml_(7, "empty", "Chưa có idea", "Bấm 'Thêm Idea mới' để tạo idea đầu tiên.");
+        }
+
+        if (pager) pager.textContent = `Page ${ideasPageState.page} / ${ideasPageState.totalPages} • ${ideasPageState.total} row(s)`;
+        if (prevBtn) prevBtn.disabled = ideasPageState.page <= 1;
+        if (nextBtn) nextBtn.disabled = ideasPageState.page >= ideasPageState.totalPages;
+      }
+      function fetchIdeasPage_(opts){
+        const btnId = (opts && opts.btnId) || "";
+        const busyKey = (opts && opts.busyKey) || "";
+        if (busyKey && btnId) {
+          if (!startBusy(busyKey, btnId, (opts && opts.busyText) || "Đang tải...")) return;
+        }
+        const query = getIdeasQuery_({ page: (opts && opts.page) });
+        apiCall("apiListIdeasPage", [query], (res)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          renderIdeasPage_(res || {});
+          if (!(opts && opts.silent)) toastSuccess("toast_ideas", "✅ Đã tải danh sách idea.");
+        }, (msg)=>{
+          if (busyKey && btnId) endBusy(busyKey, btnId);
+          setTableState_("ideas_table_body", 7, "error", "Không tải được danh sách idea", msg);
+          toastError("toast_ideas", `❌ Tải danh sách idea thất bại: ${escapeHtml(msg)}`);
+        });
+      }
+      function refreshIdeasList(){
+        fetchIdeasPage_({ page: ideasPageState.page || 1, btnId: "btn_ideas_refresh", busyKey: "ideasRefresh", busyText: "Đang tải..." });
+      }
+      function applyIdeasFilters(){
+        ideasPageState.page = 1;
+        ideasPageState.pageSize = Number(document.getElementById("ideas_page_size")?.value || 10);
+        fetchIdeasPage_({ page: 1, silent: false });
+      }
+      function resetIdeasFilters(){
+        document.getElementById("ideas_channel").value = "";
+        document.getElementById("ideas_status").value = "";
+        document.getElementById("ideas_search").value = "";
+        document.getElementById("ideas_page_size").value = "10";
+        ideasPageState.page = 1;
+        fetchIdeasPage_({ page: 1, silent: false });
+      }
+      function changeIdeasPage(delta){
+        const next = Math.max(1, Math.min(ideasPageState.totalPages || 1, (ideasPageState.page || 1) + Number(delta || 0)));
+        if (next === ideasPageState.page) return;
+        fetchIdeasPage_({ page: next, silent: false });
       }
 
       function addVideo(){
@@ -1617,6 +3531,7 @@
         apiCall(apiName, [], (res)=>{
           endBusy("admin:"+btnId, btnId);
           if (apiName === "apiBuildDashboard") refreshHomeStatus();
+          if (apiName === "apiSetupResetSafe") { refreshBackupTabs(); reloadBootstrap(); }
           const payload = res ? JSON.stringify(res) : "{}";
           toastSuccess(toastId, `✅ ${escapeHtml(apiName)} OK <code>${escapeHtml(payload)}</code>`);
         }, (msg)=>{
@@ -1676,15 +3591,22 @@
       document.getElementById("vid_date").value = todayStr();
       document.getElementById("kpi_date").value = todayStr();
       document.getElementById("kpi_date").addEventListener("change", autofillKpiFromVideos);
+      initContentFilters();
+      initTasksFilters();
+      initIdeasFilters();
       initVideosFilters();
       initKpiHistoryFilters();
       initWebPrefs();
       initHashRouting_();
       reloadBootstrap();
       loadSettingsForm();
+      refreshBackupTabs();
       refreshKpiStats();
       autofillKpiFromVideos();
       refreshHomeStatus();
+      fetchContentPage_({ page: 1, silent: true });
+      fetchTasksModule_({ page: 1, silent: true });
+      fetchIdeasPage_({ page: 1, silent: true });
       fetchVideosPage_({ page: 1, silent: true });
       fetchKpiHistoryPage_({ page: 1, silent: true });
       apiCall("apiDashboardWebSummary", [], (res)=>renderDashboardWebSummary_(res || {}), (msg)=>{

@@ -27,6 +27,80 @@ function apiSetupResetSafe() {
   return setupResetCore_({ backupBeforeReset: true, showAlert: false });
 }
 
+function apiListBackupTabs() {
+  const ss = SpreadsheetApp.getActive();
+  const items = ss.getSheets()
+    .map((sh) => {
+      const meta = parseBackupSheetMeta_(sh.getName());
+      if (!meta) return null;
+      return {
+        backup_name: sh.getName(),
+        backup_url: `${ss.getUrl()}#gid=${sh.getSheetId()}`,
+        gid: sh.getSheetId(),
+        target_sheet: meta.target_sheet || "",
+        stamp: meta.stamp || "",
+        created_label: formatBackupStampLabel_(meta.stamp || ""),
+        has_suffix: !!meta.has_suffix,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.stamp || "").localeCompare(String(a.stamp || "")) || String(a.backup_name || "").localeCompare(String(b.backup_name || "")));
+
+  return { ok: true, items, total: items.length };
+}
+
+function apiDeleteBackupTab(backupName) {
+  enforceAdminApiAccess_();
+  const name = String(backupName || "").trim();
+  const meta = parseBackupSheetMeta_(name);
+  if (!meta) throw new Error("Invalid backup tab name.");
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName(name);
+  if (!sh) throw new Error(`Backup tab not found: ${name}`);
+  ss.deleteSheet(sh);
+  return { ok: true, backup_name: name, deleted: true };
+}
+
+function apiRestoreBackupTab(backupName) {
+  enforceAdminApiAccess_();
+  const name = String(backupName || "").trim();
+  const meta = parseBackupSheetMeta_(name);
+  if (!meta || !meta.target_sheet) throw new Error("Cannot infer target sheet from backup name.");
+
+  const ss = SpreadsheetApp.getActive();
+  const backupSh = ss.getSheetByName(name);
+  if (!backupSh) throw new Error(`Backup tab not found: ${name}`);
+
+  const targetName = meta.target_sheet;
+  const currentTarget = ss.getSheetByName(targetName);
+  let preRestoreBackupName = "";
+
+  if (currentTarget && sheetHasContent_(currentTarget)) {
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd_HHmmss");
+    const tmpBackupCopy = currentTarget.copyTo(ss);
+    preRestoreBackupName = safeBackupSheetName_(`BAK_${stamp}_${targetName}_pre_restore`);
+    tmpBackupCopy.setName(preRestoreBackupName);
+    try { tmpBackupCopy.setTabColor("#F59E0B"); } catch (e) {}
+  }
+
+  const restoredCopy = backupSh.copyTo(ss);
+  const tempName = safeBackupSheetName_(`RESTORE_TMP_${targetName}`);
+  restoredCopy.setName(tempName);
+
+  if (currentTarget) {
+    ss.deleteSheet(currentTarget);
+  }
+  restoredCopy.setName(targetName);
+  try { restoredCopy.setTabColor(null); } catch (e) {}
+
+  return {
+    ok: true,
+    backup_name: name,
+    restored_to: targetName,
+    pre_restore_backup: preRestoreBackupName || "",
+  };
+}
+
 function setupResetCore_(opts) {
   const options = opts || {};
   const ss = SpreadsheetApp.getActive();
@@ -48,6 +122,7 @@ function setupResetCore_(opts) {
   setupOperatingLog_();
   setupOperatingManual_();
   setupIdeas_();
+  setupContent_();
   setupVideos_();
   setupKpiDaily_();
   setupWeekly_();
@@ -114,6 +189,35 @@ function safeBackupSheetName_(baseName) {
   return name;
 }
 
+function parseBackupSheetMeta_(sheetName) {
+  const name = String(sheetName || "").trim();
+  if (!/^BAK_/i.test(name)) return null;
+  const m = name.match(/^BAK_(\d{8}_\d{6})_(.+)$/i);
+  if (!m) return { backup_name: name, stamp: "", target_sheet: "", has_suffix: false };
+  const stamp = m[1];
+  const rest = String(m[2] || "");
+  const managedNames = Object.values(APP.SHEETS || {}).slice().sort((a, b) => String(b).length - String(a).length);
+  for (let i = 0; i < managedNames.length; i++) {
+    const target = String(managedNames[i] || "");
+    if (!target) continue;
+    if (rest === target) return { backup_name: name, stamp, target_sheet: target, has_suffix: false };
+    if (rest.indexOf(target + "_") === 0 && /_\d+$/.test(rest.slice(target.length))) {
+      return { backup_name: name, stamp, target_sheet: target, has_suffix: true };
+    }
+    if (rest.indexOf(target + "_pre_restore") === 0) {
+      return { backup_name: name, stamp, target_sheet: target, has_suffix: true };
+    }
+  }
+  return { backup_name: name, stamp, target_sheet: "", has_suffix: /_\d+$/.test(rest) };
+}
+
+function formatBackupStampLabel_(stamp) {
+  const s = String(stamp || "");
+  const m = s.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/);
+  if (!m) return s;
+  return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
+}
+
 function setupSettings_() {
   const sh = getSheet_(APP.SHEETS.SETTINGS);
   sh.clear();
@@ -159,6 +263,33 @@ function setupIdeas_() {
   setDropdown_(sh, "C2:C", ["Podcast", "EmpathyLab", "Other"]);
   setDropdown_(sh, "G2:G", ["backlog", "scripted", "produced", "posted", "dropped"]);
   setNumberValidation_(sh, "H2:H", 1, 5);
+}
+
+function setupContent_() {
+  const sh = getSheet_(APP.SHEETS.CONTENT);
+  sh.clear();
+
+  const headers = [
+    "content_id",
+    "created_at",
+    "youtube_url",
+    "youtube_video_id",
+    "title",
+    "channel",
+    "platform",
+    "published_at",
+    "views",
+    "status",         // new / reviewed / selected / rejected
+    "thumbnail_url",
+    "notes",
+  ];
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  styleHeader_(sh, 1, headers.length);
+  sh.setFrozenRows(1);
+  sh.autoResizeColumns(1, headers.length);
+
+  setDropdown_(sh, "G2:G", ["YouTube"]);
+  setDropdown_(sh, "J2:J", ["new", "reviewed", "selected", "rejected"]);
 }
 
 function setupVideos_() {
@@ -282,16 +413,29 @@ function setupDeals_() {
 function setupTasks_() {
   const sh = getSheet_(APP.SHEETS.TASKS);
   sh.clear();
+  // Important: old Tasks schemas may leave stale data validations on columns
+  // (e.g. old F:F dropdown), which then block writing the new unified schema.
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
 
   const headers = [
     "task_id",
     "created_at",
-    "type",           // production / admin / learning / health
+    "updated_at",
+    "task_date",      // required - used for Today block
+    "task_type",      // video_content / video_edit
     "title",
-    "due_date",
-    "priority",       // 1-5
-    "status",         // todo / doing / done / blocked
-    "owner",
+    "description",
+    "status",         // pending / in_process / done
+    "channel",
+    "hashtags",
+    "transcript",
+    "idea_id",
+    "idea_label",
+    "source_content_id",
+    "source_content_label",
+    "source_link",
+    "video_link",
+    "tags",
     "notes",
   ];
 
@@ -299,9 +443,9 @@ function setupTasks_() {
   styleHeader_(sh, 1, headers.length);
   sh.setFrozenRows(1);
 
-  setDropdown_(sh, "C2:C", ["production", "admin", "learning", "health", "other"]);
-  setNumberValidation_(sh, "F2:F", 1, 5);
-  setDropdown_(sh, "G2:G", ["todo", "doing", "done", "blocked"]);
+  setDropdown_(sh, "E2:E", ["video_content", "video_edit"]);
+  setDropdown_(sh, "H2:H", ["pending", "in_process", "done"]);
+  setDropdown_(sh, "I2:I", ["Podcast", "EmpathyLab", "Other"]);
 
   sh.autoResizeColumns(1, headers.length);
 }

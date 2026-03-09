@@ -17,6 +17,7 @@ const APP = {
     OPERATING_MANUAL: "Operating_Manual",
     OPERATING_LOG: "Operating_Log",
     IDEAS: "Ideas",
+    CONTENT: "Content",
     VIDEOS: "Videos",
     KPI_DAILY: "KPI_Daily",
     WEEKLY: "Weekly_Review",
@@ -261,6 +262,400 @@ function apiAddIdea(payload) {
   return { ok: true, id };
 }
 
+function apiUpdateIdeaStatus(ideaId, status) {
+  const id = String(ideaId || "").trim();
+  const nextStatus = String(status || "").trim().toLowerCase();
+  if (!id) throw new Error("Missing idea_id.");
+
+  const allowed = new Set(["backlog", "scripted", "produced", "posted", "dropped"]);
+  if (!allowed.has(nextStatus)) {
+    throw new Error("Invalid idea status.");
+  }
+
+  const sh = getSheet_(APP.SHEETS.IDEAS);
+  const table = findTableHeader_(sh, ["idea_id", "status"]);
+  if (!table) throw new Error("Ideas sheet headers not found.");
+
+  const lastRow = sh.getLastRow();
+  if (lastRow <= table.headerRow) throw new Error("Ideas sheet is empty.");
+
+  const numRows = lastRow - table.headerRow;
+  const grid = sh.getRange(table.headerRow + 1, 1, numRows, table.lastCol).getValues();
+  const ideaIdx = table.indexByHeader.idea_id;
+  const statusIdx = table.indexByHeader.status;
+
+  for (let i = 0; i < grid.length; i++) {
+    const rowIdeaId = String(grid[i][ideaIdx] || "").trim();
+    if (rowIdeaId !== id) continue;
+    const rowIndex = table.headerRow + 1 + i;
+    sh.getRange(rowIndex, statusIdx + 1).setValue(nextStatus);
+    autoHealFormattingRow_(sh, rowIndex);
+    return { ok: true, idea_id: id, status: nextStatus, row_index: rowIndex };
+  }
+
+  throw new Error(`Idea not found: ${id}`);
+}
+
+function apiYoutubeVideoPreview(url) {
+  const parsed = parseYoutubeVideoId_(url);
+  const meta = fetchYoutubeVideoMetaById_(parsed.videoId);
+  return {
+    ok: true,
+    youtube_video_id: parsed.videoId,
+    youtube_url: parsed.canonicalUrl,
+    title: String(meta.title || ""),
+    channel: String(meta.channel || ""),
+    platform: "YouTube",
+    published_at: meta.published_at ? fmt_(meta.published_at) : "",
+    views: Number(meta.views || 0),
+    thumbnail_url: String(meta.thumbnail_url || ""),
+  };
+}
+
+function apiYoutubeVideoPreviewBatch(payload) {
+  const p = payload || {};
+  const rawUrls = Array.isArray(p.urls)
+    ? p.urls
+    : String(p.urls_text || p.youtube_urls || "").split(/\r?\n|,/g);
+  const urls = rawUrls.map((u) => String(u || "").trim()).filter(Boolean);
+  if (!urls.length) throw new Error("No YouTube URLs provided.");
+  if (urls.length > 20) throw new Error("Please preview at most 20 links per batch.");
+
+  let contentLookup = null;
+  try {
+    const sh = getSheet_(APP.SHEETS.CONTENT);
+    const table = findTableHeader_(sh, ["content_id", "youtube_video_id"]);
+    if (table) contentLookup = { sh, table };
+  } catch (e) {}
+
+  const seenVideoIds = new Set();
+  const items = [];
+  let okCount = 0;
+  let dupCount = 0;
+  let failCount = 0;
+
+  urls.forEach((url) => {
+    try {
+      const parsed = parseYoutubeVideoId_(url);
+      const inBatchDuplicate = seenVideoIds.has(parsed.videoId);
+      if (!inBatchDuplicate) seenVideoIds.add(parsed.videoId);
+
+      let existingContentId = "";
+      if (contentLookup) {
+        const found = findContentByYoutubeVideoId_(contentLookup.sh, contentLookup.table, parsed.videoId);
+        existingContentId = String((found && found.contentId) || "");
+      }
+
+      const meta = fetchYoutubeVideoMetaById_(parsed.videoId);
+      const row = {
+        ok: true,
+        url,
+        youtube_video_id: parsed.videoId,
+        youtube_url: parsed.canonicalUrl,
+        title: String(meta.title || ""),
+        channel: String(meta.channel || ""),
+        published_at: meta.published_at ? fmt_(meta.published_at) : "",
+        views: Number(meta.views || 0),
+        thumbnail_url: String(meta.thumbnail_url || ""),
+        duplicate_in_content: !!existingContentId,
+        duplicate_in_batch: inBatchDuplicate,
+        existing_content_id: existingContentId,
+      };
+      if (row.duplicate_in_content || row.duplicate_in_batch) dupCount += 1;
+      else okCount += 1;
+      items.push(row);
+    } catch (e) {
+      failCount += 1;
+      items.push({
+        ok: false,
+        url,
+        error: String((e && e.message) || e || "Unknown error"),
+      });
+    }
+  });
+
+  return {
+    ok: true,
+    total: urls.length,
+    preview_ready: okCount,
+    duplicate: dupCount,
+    failed: failCount,
+    items,
+  };
+}
+
+function apiAddContentFromYoutube(payload) {
+  const p = payload || {};
+  const parsed = parseYoutubeVideoId_(p.youtube_url || p.url || "");
+  const allowed = new Set(["new", "reviewed", "selected", "rejected"]);
+  const status = String(p.status || "new").trim().toLowerCase() || "new";
+  if (!allowed.has(status)) throw new Error("Invalid content status.");
+  const notes = cleanString_(p.notes, 1000);
+
+  const sh = getSheet_(APP.SHEETS.CONTENT);
+  const table = findTableHeader_(sh, ["content_id", "youtube_video_id", "status"]);
+  if (!table) throw new Error("Content sheet headers not found.");
+
+  const dup = findContentByYoutubeVideoId_(sh, table, parsed.videoId);
+  if (dup.rowIndex) {
+    return {
+      ok: true,
+      mode: "duplicate",
+      row_index: dup.rowIndex,
+      existing_content_id: dup.contentId || "",
+      youtube_video_id: parsed.videoId,
+      youtube_url: parsed.canonicalUrl,
+    };
+  }
+
+  const meta = fetchYoutubeVideoMetaById_(parsed.videoId);
+  const id = makeId_("CNT");
+  const row = [
+    id,
+    new Date(),
+    parsed.canonicalUrl,
+    parsed.videoId,
+    String(meta.title || ""),
+    String(meta.channel || ""),
+    "YouTube",
+    meta.published_at || "",
+    Number(meta.views || 0),
+    status,
+    String(meta.thumbnail_url || ""),
+    notes,
+  ];
+
+  sh.appendRow(row);
+  autoHealFormattingRow_(sh, sh.getLastRow());
+
+  return {
+    ok: true,
+    mode: "created",
+    id,
+    youtube_video_id: parsed.videoId,
+    youtube_url: parsed.canonicalUrl,
+  };
+}
+
+function apiAddContentFromYoutubeBatch(payload) {
+  const p = payload || {};
+  const rawUrls = Array.isArray(p.urls)
+    ? p.urls
+    : String(p.urls_text || p.youtube_urls || "").split(/\r?\n|,/g);
+  const urls = rawUrls.map((u) => String(u || "").trim()).filter(Boolean);
+
+  if (!urls.length) throw new Error("No YouTube URLs provided.");
+  if (urls.length > 20) throw new Error("Please add at most 20 links per batch.");
+
+  const status = String(p.status || "new").trim().toLowerCase() || "new";
+  const notes = cleanString_(p.notes, 1000);
+  const results = [];
+  let created = 0;
+  let duplicate = 0;
+  let failed = 0;
+
+  urls.forEach((url) => {
+    try {
+      const res = apiAddContentFromYoutube({ youtube_url: url, status, notes });
+      const mode = String((res && res.mode) || "created");
+      if (mode === "duplicate") duplicate += 1;
+      else created += 1;
+      results.push({
+        ok: true,
+        url,
+        mode,
+        id: String((res && res.id) || ""),
+        existing_content_id: String((res && res.existing_content_id) || ""),
+        youtube_video_id: String((res && res.youtube_video_id) || ""),
+      });
+    } catch (e) {
+      failed += 1;
+      results.push({
+        ok: false,
+        url,
+        mode: "failed",
+        error: String((e && e.message) || e || "Unknown error"),
+      });
+    }
+  });
+
+  return { ok: true, total: urls.length, created, duplicate, failed, results };
+}
+
+function apiUpdateContentStatus(contentId, status) {
+  const id = String(contentId || "").trim();
+  const nextStatus = String(status || "").trim().toLowerCase();
+  if (!id) throw new Error("Missing content_id.");
+  const allowed = new Set(["new", "reviewed", "selected", "rejected"]);
+  if (!allowed.has(nextStatus)) throw new Error("Invalid content status.");
+
+  const sh = getSheet_(APP.SHEETS.CONTENT);
+  const table = findTableHeader_(sh, ["content_id", "status"]);
+  if (!table) throw new Error("Content sheet headers not found.");
+
+  const lastRow = sh.getLastRow();
+  if (lastRow <= table.headerRow) throw new Error("Content sheet is empty.");
+  const numRows = lastRow - table.headerRow;
+  const grid = sh.getRange(table.headerRow + 1, 1, numRows, table.lastCol).getValues();
+  const idIdx = table.indexByHeader.content_id;
+  const statusIdx = table.indexByHeader.status;
+  for (let i = 0; i < grid.length; i++) {
+    const rowId = String(grid[i][idIdx] || "").trim();
+    if (rowId !== id) continue;
+    const rowIndex = table.headerRow + 1 + i;
+    sh.getRange(rowIndex, statusIdx + 1).setValue(nextStatus);
+    autoHealFormattingRow_(sh, rowIndex);
+    return { ok: true, content_id: id, status: nextStatus, row_index: rowIndex };
+  }
+  throw new Error(`Content not found: ${id}`);
+}
+
+function apiAddTask(payload) {
+  const p = validateTaskPayload_(payload || {});
+  const sh = getSheet_(APP.SHEETS.TASKS);
+  const id = makeId_("TASK");
+  const now = new Date();
+  const row = taskPayloadToRow_(id, now, now, p);
+  sh.appendRow(row);
+  autoHealFormattingRow_(sh, sh.getLastRow());
+  return { ok: true, task_id: id };
+}
+
+function apiUpdateTask(payload) {
+  const taskId = String((payload && payload.task_id) || "").trim();
+  if (!taskId) throw new Error("task_id is required.");
+  const p = validateTaskPayload_(payload || {});
+  const sh = getSheet_(APP.SHEETS.TASKS);
+  const table = findTableHeader_(sh, ["task_id", "created_at", "updated_at"]);
+  if (!table) throw new Error("Tasks sheet headers not found.");
+
+  const found = findTaskRowById_(sh, table, taskId);
+  if (!found.rowIndex) throw new Error(`Task not found: ${taskId}`);
+
+  const createdAt = found.createdAt || new Date();
+  const row = taskPayloadToRow_(taskId, createdAt, new Date(), p);
+  sh.getRange(found.rowIndex, 1, 1, row.length).setValues([row]);
+  autoHealFormattingRow_(sh, found.rowIndex);
+  return { ok: true, task_id: taskId, row_index: found.rowIndex };
+}
+
+function apiDeleteTask(taskId) {
+  const id = String(taskId || "").trim();
+  if (!id) throw new Error("task_id is required.");
+  const sh = getSheet_(APP.SHEETS.TASKS);
+  const table = findTableHeader_(sh, ["task_id"]);
+  if (!table) throw new Error("Tasks sheet headers not found.");
+  const found = findTaskRowById_(sh, table, id);
+  if (!found.rowIndex) throw new Error(`Task not found: ${id}`);
+  sh.deleteRow(found.rowIndex);
+  return { ok: true, task_id: id, deleted_row_index: found.rowIndex };
+}
+
+function apiTaskLookupIdeas(query) {
+  const q = String(query || "").trim().toLowerCase();
+  const rows = readTableRows_(APP.SHEETS.IDEAS, {
+    requiredHeaders: ["idea_id"],
+    selectHeaders: ["idea_id", "topic", "hook", "status", "channel", "created_at"],
+  });
+  const out = rows
+    .filter((r) => {
+      if (!q) return true;
+      const hay = [
+        String(r.idea_id || ""),
+        String(r.topic || ""),
+        String(r.hook || ""),
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    })
+    .slice(0, 50)
+    .map((r) => ({
+      id: String(r.idea_id || ""),
+      label: [String(r.idea_id || ""), String(r.topic || "")].filter(Boolean).join(" | "),
+      topic: String(r.topic || ""),
+      hook: String(r.hook || ""),
+      status: String(r.status || ""),
+      channel: String(r.channel || ""),
+      created_at: r.created_at ? fmt_(r.created_at) : "",
+    }));
+  return { ok: true, items: out };
+}
+
+function apiTaskLookupContent(query) {
+  const q = String(query || "").trim().toLowerCase();
+  const rows = readTableRows_(APP.SHEETS.CONTENT, {
+    requiredHeaders: ["content_id", "youtube_video_id"],
+    selectHeaders: ["content_id", "youtube_video_id", "title", "channel", "status", "published_at", "youtube_url"],
+  });
+  const out = rows
+    .filter((r) => {
+      if (!q) return true;
+      const hay = [
+        String(r.content_id || ""),
+        String(r.youtube_video_id || ""),
+        String(r.title || ""),
+        String(r.channel || ""),
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    })
+    .slice(0, 50)
+    .map((r) => ({
+      id: String(r.content_id || ""),
+      label: [String(r.content_id || ""), String(r.title || "") || String(r.youtube_video_id || "")].filter(Boolean).join(" | "),
+      title: String(r.title || ""),
+      youtube_video_id: String(r.youtube_video_id || ""),
+      status: String(r.status || ""),
+      channel: String(r.channel || ""),
+      published_at: r.published_at ? fmt_(r.published_at) : "",
+      youtube_url: String(r.youtube_url || ""),
+    }));
+  return { ok: true, items: out };
+}
+
+function apiTaskChannels() {
+  return { ok: true, items: ["Podcast", "EmpathyLab", "Other"] };
+}
+
+function findTaskRowById_(sh, table, taskId) {
+  const lastRow = sh.getLastRow();
+  if (lastRow <= table.headerRow) return { rowIndex: null, createdAt: null };
+  const numRows = lastRow - table.headerRow;
+  const grid = sh.getRange(table.headerRow + 1, 1, numRows, table.lastCol).getValues();
+  const idIdx = table.indexByHeader.task_id;
+  const createdIdx = table.indexByHeader.created_at;
+  for (let i = 0; i < grid.length; i++) {
+    if (String(grid[i][idIdx] || "").trim() !== String(taskId || "").trim()) continue;
+    return {
+      rowIndex: table.headerRow + 1 + i,
+      createdAt: createdIdx !== undefined ? grid[i][createdIdx] : null,
+    };
+  }
+  return { rowIndex: null, createdAt: null };
+}
+
+function taskPayloadToRow_(taskId, createdAt, updatedAt, p) {
+  return [
+    taskId,
+    createdAt,
+    updatedAt,
+    p.task_date,
+    p.task_type,
+    p.title,
+    p.description,
+    p.status,
+    p.channel,
+    p.hashtags,
+    p.transcript,
+    p.idea_id,
+    p.idea_label,
+    p.source_content_id,
+    p.source_content_label,
+    p.source_link,
+    p.video_link,
+    p.tags,
+    p.notes,
+  ];
+}
+
 function apiAddVideo(payload) {
   const p = validateVideoPayload_(payload || {});
   const sh = getSheet_(APP.SHEETS.VIDEOS);
@@ -360,6 +755,26 @@ function findKpiRowByDateKey_(sh, startRow, targetKey) {
   };
 }
 
+function findContentByYoutubeVideoId_(sh, table, targetVideoId) {
+  const lastRow = sh.getLastRow();
+  if (lastRow <= table.headerRow) return { rowIndex: null, contentId: "" };
+  const numRows = lastRow - table.headerRow;
+  const grid = sh.getRange(table.headerRow + 1, 1, numRows, table.lastCol).getValues();
+  const videoIdx = table.indexByHeader.youtube_video_id;
+  const contentIdx = table.indexByHeader.content_id;
+  for (let i = 0; i < grid.length; i++) {
+    const v = String(grid[i][videoIdx] || "").trim();
+    if (!v) continue;
+    if (v === String(targetVideoId || "").trim()) {
+      return {
+        rowIndex: table.headerRow + 1 + i,
+        contentId: String(grid[i][contentIdx] || "").trim(),
+      };
+    }
+  }
+  return { rowIndex: null, contentId: "" };
+}
+
 /** ============ HELPERS ============ */
 
 function getSheet_(name) {
@@ -451,6 +866,51 @@ function validateVideoPayload_(payload) {
     rpm_or_reward_usd: parseNumber_(payload.rpm_or_reward_usd, "RPM/Reward (USD)", { min: 0, max: 1e9, defaultValue: 0 }),
     revenue_usd: parseNumber_(payload.revenue_usd, "Revenue (USD)", { min: 0, max: 1e9, defaultValue: 0 }),
     notes: cleanString_(payload.notes, 5000),
+  };
+}
+
+function validateTaskPayload_(payload) {
+  const task_type = normalizeEnum_(payload.task_type, ["video_content", "video_edit"], "Task type", "video_content");
+  const status = normalizeEnum_(payload.status, ["pending", "in_process", "done"], "Task status", "pending");
+  const task_date = parseDateInput_(payload.task_date, "Task date", true);
+  const title = requireText_(payload.title, "Task title", 300);
+  const description = cleanString_(payload.description, 5000);
+  const hashtags = cleanString_(payload.hashtags, 1000);
+  const transcript = cleanString_(payload.transcript, 20000);
+  const idea_id = cleanString_(payload.idea_id, 100);
+  const idea_label = cleanString_(payload.idea_label, 500);
+  const source_content_id = cleanString_(payload.source_content_id, 100);
+  const source_content_label = cleanString_(payload.source_content_label, 500);
+  const source_link = normalizeOptionalUrl_(payload.source_link, "Source link");
+  const video_link = normalizeOptionalUrl_(payload.video_link, "Video link");
+  const tags = cleanString_(payload.tags, 1000);
+  const notes = cleanString_(payload.notes, 5000);
+  const channel = normalizeEnum_(payload.channel || "Other", ["Podcast", "EmpathyLab", "Other"], "Task channel", "Other");
+
+  if (task_type === "video_content" && source_content_id) {
+    // Allowed but usually not used. Keep flexible for future.
+  }
+  if (task_type === "video_edit" && idea_id) {
+    // Allowed but usually not used.
+  }
+
+  return {
+    task_type,
+    task_date,
+    title,
+    description,
+    status,
+    channel,
+    hashtags,
+    transcript,
+    idea_id,
+    idea_label,
+    source_content_id,
+    source_content_label,
+    source_link,
+    video_link,
+    tags,
+    notes,
   };
 }
 
@@ -621,6 +1081,96 @@ function uiActivateSheet(sheetName) {
   if (!sh) throw new Error(`Sheet not found: ${sheetName}`);
   ss.setActiveSheet(sh);
   return { ok: true };
+}
+
+function parseYoutubeVideoId_(input) {
+  const raw = String(input || "").trim();
+  if (!raw) throw new Error("YouTube URL is required.");
+
+  if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) {
+    return { videoId: raw, canonicalUrl: `https://www.youtube.com/watch?v=${raw}` };
+  }
+
+  let normalized = raw;
+  if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
+  if (!/^https?:\/\//i.test(normalized)) throw new Error("Invalid YouTube URL.");
+
+  // Avoid relying on WHATWG URL in Apps Script runtime; parse by regex/string.
+  const hostMatch = normalized.match(/^https?:\/\/([^\/?#]+)([^?#]*)?(\?[^#]*)?/i);
+  if (!hostMatch) throw new Error("Invalid YouTube URL.");
+
+  const host = String(hostMatch[1] || "").toLowerCase();
+  const path = String(hostMatch[2] || "");
+  const query = String(hostMatch[3] || "");
+  let videoId = "";
+
+  if (host === "youtu.be" || host === "www.youtu.be") {
+    videoId = path.replace(/^\/+/, "").split("/")[0];
+  } else if (host.indexOf("youtube.com") !== -1) {
+    if (path === "/watch") {
+      const vMatch = query.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+      videoId = vMatch ? vMatch[1] : "";
+    } else {
+      const pathMatch = path.match(/^\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
+      videoId = pathMatch ? pathMatch[1] : "";
+    }
+  }
+
+  videoId = String(videoId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    throw new Error("Could not parse YouTube video ID.");
+  }
+
+  return { videoId, canonicalUrl: `https://www.youtube.com/watch?v=${videoId}` };
+}
+
+function fetchYoutubeVideoMetaById_(videoId) {
+  const id = String(videoId || "").trim();
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) throw new Error("Invalid YouTube video ID.");
+
+  const apiKey = String(PropertiesService.getScriptProperties().getProperty("YOUTUBE_API_KEY") || "").trim();
+  if (!apiKey) {
+    throw new Error("Missing YOUTUBE_API_KEY in Script Properties.");
+  }
+
+  const endpoint =
+    "https://www.googleapis.com/youtube/v3/videos" +
+    `?part=snippet,statistics&id=${encodeURIComponent(id)}&key=${encodeURIComponent(apiKey)}`;
+
+  const resp = UrlFetchApp.fetch(endpoint, { muteHttpExceptions: true });
+  const code = Number(resp.getResponseCode() || 0);
+  const text = String(resp.getContentText() || "");
+  let data = {};
+  try { data = JSON.parse(text); } catch (e) {}
+
+  if (code < 200 || code >= 300) {
+    const apiMsg = data && data.error && data.error.message ? ` (${data.error.message})` : "";
+    throw new Error(`YouTube API request failed: HTTP ${code}${apiMsg}`);
+  }
+
+  const item = Array.isArray(data.items) ? data.items[0] : null;
+  if (!item) throw new Error("YouTube video not found or unavailable.");
+
+  const sn = item.snippet || {};
+  const st = item.statistics || {};
+  const thumbs = sn.thumbnails || {};
+  const thumb =
+    (thumbs.maxres && thumbs.maxres.url) ||
+    (thumbs.standard && thumbs.standard.url) ||
+    (thumbs.high && thumbs.high.url) ||
+    (thumbs.medium && thumbs.medium.url) ||
+    (thumbs.default && thumbs.default.url) ||
+    "";
+  const published = sn.publishedAt ? new Date(sn.publishedAt) : null;
+  const publishedAt = (published && !isNaN(published.getTime())) ? published : null;
+
+  return {
+    title: String(sn.title || ""),
+    channel: String(sn.channelTitle || ""),
+    published_at: publishedAt,
+    views: Number(st.viewCount || 0),
+    thumbnail_url: String(thumb || ""),
+  };
 }
 
 

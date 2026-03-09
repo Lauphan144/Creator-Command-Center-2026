@@ -437,3 +437,241 @@ Notes:
    - `Mở Video Log` / `Mở Daily KPI` appears when status pending
 7. Sidebar regression:
    - `Add Video`, `Log KPI`, `Build / Update Weekly Review` still show toast normally
+
+## Quick Add + Recent Ideas List UAT
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Quick Add`
+3. Confirm new section `Recent Ideas` appears below form:
+   - filter toolbar (`Channel`, `Status`, `Search`, `Page Size`)
+   - ideas table
+   - pagination
+4. Add a new idea using `Quick Add` form
+   - success toast appears
+   - `Recent Ideas` auto-refreshes and shows new row (usually page 1)
+5. Test filters:
+   - `Channel`
+   - `Status`
+   - `Search` by topic/hook/tag
+6. Test `Làm mới`, `Prev/Next`, `Mở Ideas Sheet`
+7. Regression check:
+   - Existing `Quick Add` behavior still works
+
+## Ideas Inline Status Update UAT
+
+1. `clasp push` and reload/redeploy Web App
+2. Open tab `Ideas`
+3. In the ideas table, change `Status` directly from dropdown (e.g. `backlog` -> `scripted`)
+4. Confirm:
+   - dropdown is temporarily disabled while saving
+   - success toast appears
+   - dropdown remains at new status after save
+5. Open sheet `Ideas` and verify the same row (`idea_id`) has updated `status`
+6. Try changing to another status (`posted` / `dropped`) to confirm repeat updates work
+7. Regression check:
+   - `Thêm Idea mới` modal still adds item and list auto-refreshes
+   - Ideas filters/paging still work
+
+## Content Module - Sprint C1 (Backend) UAT
+
+### Script Properties (required)
+1. Open Apps Script -> `Project Settings` -> `Script properties`
+2. Add key:
+   - `YOUTUBE_API_KEY` = `<your_youtube_data_api_v3_key>`
+
+### Backend checks
+1. `clasp push`
+2. Run `🎬 Growth OS -> Setup / Reset (Admin, Safe Backup)` (or `apiSetupResetSafe`) and confirm sheet `Content` is created
+3. In Apps Script editor, test `apiYoutubeVideoPreview("https://www.youtube.com/watch?v=<videoId>")`
+   - returns title/channel/published_at/views/thumbnail_url
+4. Test `apiAddContentFromYoutube({ youtube_url: "https://youtu.be/<videoId>" })`
+   - returns `{ mode: "created" }`
+   - row appended into `Content`
+5. Run same add API again with same video URL
+   - returns `{ mode: "duplicate" }`
+   - no duplicate row created
+6. Test `apiListContentPage({ page: 1, pageSize: 10 })`
+   - returns paged items from sheet `Content`
+7. Error cases:
+   - invalid URL => clear validation error
+   - missing `YOUTUBE_API_KEY` => clear config error
+
+## Content Module - Sprint C2 (Web UI) UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open tab `Content`
+3. Confirm UI appears:
+   - list-first table
+   - filters (`Status`, `Search`, `Page Size`)
+   - buttons `Thêm Video`, `Làm mới`, `Mở Content Sheet`
+4. Click `Thêm Video`
+   - modal opens
+5. Paste a valid YouTube URL and click `Fetch Info`
+   - preview appears (`title`, `channel`, `published`, `views`, `video id`)
+   - success toast shows in modal
+6. Click `Save to Content`
+   - modal closes
+   - content list auto-refreshes
+   - success toast shows on Content page
+7. Open `Content` sheet
+   - verify new row and fetched metadata saved correctly
+8. Paste same YouTube URL again and save
+   - app reports duplicate (no extra row created)
+9. Regression check:
+   - `Ideas`, `Videos`, `Daily KPI`, `Dashboard` tabs still load normally
+
+## Content Module - Sprint C3 (Polish) UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open tab `Content`
+3. Confirm table now shows:
+   - thumbnail mini preview column
+   - inline `Status` dropdown per row
+4. Change `Status` directly in Content list (e.g. `new` -> `reviewed`)
+   - dropdown disables while saving
+   - success toast appears
+   - row status remains updated
+5. Verify in sheet `Content`:
+   - same `content_id` row has updated `status`
+6. Duplicate UX:
+   - paste same YouTube link again in modal and save
+   - app shows duplicate info
+   - Content tab auto-filters by `youtube_video_id`
+7. Regression check:
+   - Fetch preview / Save to Content still works
+
+## Content Module - Bulk Add URLs UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open `Content` -> `Thêm Video`
+3. In `Bulk Add`, paste 2-5 YouTube links (mỗi dòng 1 link)
+4. Click `Save Many Links`
+5. Confirm:
+   - button shows busy state
+   - summary toast shows `Created / Duplicate / Failed`
+   - Content list refreshes automatically
+6. Test mixed batch:
+   - 1 link mới
+   - 1 link duplicate
+   - 1 link invalid
+   Confirm summary counts are correct and modal stays open when there are failures
+7. Regression:
+   - `Fetch Info` + `Save to Content` (single link) still works
+
+## Content Module - Bulk Preview / Auto-dedup / Error Export UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open `Content` -> `Thêm Video`
+3. In `Bulk Add`, paste multiple links including:
+   - duplicate same video (different URL formats if possible)
+   - one invalid link
+4. Click `Auto-dedup Links`
+   - duplicated links are removed from textarea
+   - toast shows number of removed links
+5. Click `Preview Many Links`
+   - preview table appears
+   - rows show `ready`, `dup(content)` / `dup(batch)`, or `error`
+   - error export box appears if any invalid links exist
+6. Click `Copy Errors`
+   - lỗi batch được copy (paste thử vào text editor để verify)
+7. Click `Save Many Links`
+   - batch summary toast shows `Created / Duplicate / Failed`
+   - Content list refreshes
+8. Regression:
+   - Single-link `Fetch Info` and `Save to Content` still works
+
+## Content Module - Sort UAT
+
+1. Open tab `Content`
+2. Test `Sort By = Upload Date` + `Direction = Desc`, click `Apply`
+   - newest uploaded videos appear first (by `Published`)
+3. Test `Sort By = Views` + `Direction = Desc`, click `Apply`
+   - highest views appear first
+4. Test `Sort By = Views` + `Direction = Asc`
+   - lowest views appear first
+5. Test `Sort By = Title`
+   - rows sort alphabetically by title
+6. Confirm `Reset` returns sort to default:
+   - `Created` + `Desc`
+
+## Task Module - Sprint T1 (Backend) UAT
+
+1. `clasp push`
+2. Run `🎬 Growth OS -> Setup / Reset (Admin, Safe Backup)` to rebuild `Tasks` sheet with new schema
+3. Verify `Tasks` headers include:
+   - `task_date`, `task_type`, `status`
+   - `idea_id/idea_label`
+   - `source_content_id/source_content_label`
+4. Test `apiAddTask({...})` in Apps Script editor:
+   - create one `video_content` task (`status=pending`)
+   - create one `video_edit` task (`status=in_process`)
+5. Test `apiListTasksModule({})`
+   - returns `today` + `others` blocks
+   - `today.hidden_done_count` exists
+6. Test `apiUpdateTask({...task_id...})`
+   - update status to `done` and confirm row changes
+7. Test `apiDeleteTask(task_id)`
+   - row is removed (hard delete)
+8. Test lookups:
+   - `apiTaskLookupIdeas("")`
+   - `apiTaskLookupContent("")`
+   - `apiTaskChannels()`
+
+## Task Module - Sprint T2 (Web UI) UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open tab `Tasks`
+   - confirm 2 blocks appear:
+   - `Task hôm nay`
+   - `Task khác (quá khứ / tương lai)`
+3. Click `Thêm Task` and create a `video_content` task
+   - `task_date` = today
+   - default status = `pending`
+   - optional lookup `Ideas` works (search/load/select)
+4. Create a `video_edit` task
+   - test lookup `Content` works (search/load/select)
+   - `source_link` / `tags` fields visible only in `video_edit`
+5. Confirm tasks today appear in `Task hôm nay` block
+6. Inline status:
+   - change status to `in_process` / `done`
+   - confirm save succeeds and list refreshes
+7. `Today: show done`
+   - when hidden, done tasks are not shown in Today block
+   - when enabled, done tasks appear
+8. Edit task:
+   - click `Edit`
+   - modal opens with existing data
+   - save update and confirm list refreshes
+9. Delete task:
+   - click `Delete`
+   - confirm hard delete dialog
+   - row removed from list
+10. Others block:
+   - test paging / sort / filter (`task_type`, `status`, `search`)
+
+## Task Module - Sprint T3 (Polish) UAT
+
+1. `clasp push`, reload/redeploy Web App
+2. Open tab `Tasks`
+3. `Task hôm nay` block:
+   - hiển thị dạng card (dễ quét hơn table)
+   - mỗi card có quick actions: `Done`, `Tomorrow`, `Edit`, `Delete`
+4. Quick action `Done`:
+   - click `Done`
+   - task chuyển trạng thái `done`
+   - nếu `Today: show done = Hide done`, task sẽ biến mất khỏi block hôm nay sau refresh
+5. Quick action `Tomorrow`:
+   - click `Tomorrow`
+   - `task_date` được dời sang ngày mai
+   - task biến mất khỏi block hôm nay và xuất hiện trong `Task khác`
+6. `Task khác` header sort:
+   - click `Date`, `Task`, `Status` để sort
+   - click lại cùng cột để đảo `Asc/Desc`
+   - header active hiển thị icon mũi tên đúng chiều
+7. Lookup `Ideas` / `Content` trong modal:
+   - mở `Thêm Task`
+   - gõ vào ô search `Ideas` hoặc `Source content`
+   - danh sách tự load sau khoảng 300ms (không cần bấm `Load` mỗi lần)
+8. Regression:
+   - `Load Ideas` / `Load Content` bằng nút vẫn hoạt động
+   - save/edit/delete task vẫn hoạt động bình thường

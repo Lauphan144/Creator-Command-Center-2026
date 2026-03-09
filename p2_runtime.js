@@ -17,6 +17,7 @@ function shouldAutoHealOnEdit_(e) {
   // Only managed sheets with row-level auto-heal handlers.
   const allowed = new Set([
     APP.SHEETS.IDEAS,
+    APP.SHEETS.CONTENT,
     APP.SHEETS.VIDEOS,
     APP.SHEETS.KPI_DAILY,
     APP.SHEETS.DEALS,
@@ -123,4 +124,3 @@ function isBlankRow_(row) {
   }
   return true;
 }
-

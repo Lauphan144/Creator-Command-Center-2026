@@ -6,6 +6,7 @@ function uiApplyThemePro(showAlert) {
 
   // Apply per-sheet styling
   styleSheetPro_(APP.SHEETS.IDEAS);
+  styleSheetPro_(APP.SHEETS.CONTENT);
   styleSheetPro_(APP.SHEETS.VIDEOS);
   styleSheetPro_(APP.SHEETS.KPI_DAILY);
   styleSheetPro_(APP.SHEETS.WEEKLY);
@@ -17,6 +18,7 @@ function uiApplyThemePro(showAlert) {
 
   // Sheet-specific UI enhancements
   enhanceIdeasUI_();
+  enhanceContentUI_();
   enhanceVideosUI_();
   enhanceKpiUI_();
   enhanceWeeklyUI_();
@@ -173,6 +175,31 @@ function enhanceIdeasUI_() {
 
   // Extra visual cues for pipeline management
   applyIdeasRowHints_(sh);
+}
+
+function enhanceContentUI_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(APP.SHEETS.CONTENT);
+  if (!sh) return;
+
+  sh.setTabColor("#0EA5E9");
+  sh.setConditionalFormatRules([]);
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(4);
+
+  setWidths_(sh, [
+    [1, 190], // content_id
+    [2, 160], // created_at
+    [3, 320], // youtube_url
+    [4, 170], // youtube_video_id
+    [5, 360], // title
+    [6, 180], // channel
+    [7, 100], // platform
+    [8, 120], // published_at
+    [9, 110], // views
+    [10, 120], // status
+    [11, 300], // thumbnail_url
+    [12, 320], // notes
+  ]);
 }
 
 function enhanceVideosUI_() {
@@ -534,9 +561,11 @@ function tintDealsColumnBands_(sh) {
 function tintTasksColumnBands_(sh) {
   const lastRow = Math.max(sh.getMaxRows(), 2);
   if (lastRow < 2) return;
-  sh.getRange(2, 1, lastRow - 1, 3).setBackground("#0B1220");
-  sh.getRange(2, 4, lastRow - 1, 3).setBackground("#0C1528");
-  sh.getRange(2, 7, lastRow - 1, 3).setBackground("#0A1A17");
+  sh.getRange(2, 1, lastRow - 1, 5).setBackground("#0B1220");
+  sh.getRange(2, 6, lastRow - 1, 3).setBackground("#0C1528");
+  sh.getRange(2, 9, lastRow - 1, 4).setBackground("#0A1A17");
+  sh.getRange(2, 13, lastRow - 1, 4).setBackground("#10162A");
+  sh.getRange(2, 17, lastRow - 1, 3).setBackground("#171125");
 }
 
 function applyWeeklyReviewHints_(sh) {
@@ -586,20 +615,20 @@ function applyTasksDueDateHints_(sh) {
   // Overdue and not done
   rules.push(
     SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=AND($E2<>"",$E2<TODAY(),LOWER($G2)<>"done")')
+      .whenFormulaSatisfied('=AND($D2<>"",$D2<TODAY(),LOWER($H2)<>"done")')
       .setBackground("#7F1D1D")
       .setFontColor("#FECACA")
-      .setRanges([sh.getRange("E2:E"), sh.getRange("D2:D")])
+      .setRanges([sh.getRange("D2:D"), sh.getRange("F2:F")])
       .build()
   );
 
   // Due today
   rules.push(
     SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=AND($E2<>"",$E2=TODAY(),LOWER($G2)<>"done")')
+      .whenFormulaSatisfied('=AND($D2<>"",$D2=TODAY(),LOWER($H2)<>"done")')
       .setBackground("#78350F")
       .setFontColor("#FDE68A")
-      .setRanges([sh.getRange("E2:E")])
+      .setRanges([sh.getRange("D2:D")])
       .build()
   );
 
@@ -677,6 +706,11 @@ function autoHealFormattingRow_(sh, rowIndex) {
     return;
   }
 
+  if (name === APP.SHEETS.CONTENT) {
+    autoHealContentRow_(sh, rowIndex);
+    return;
+  }
+
   if (name === APP.SHEETS.VIDEOS) {
     autoHealVideosRow_(sh, rowIndex);
     return;
@@ -727,6 +761,32 @@ function autoHealIdeasRow_(sh, row) {
   sh.getRange(row, 8, 1, 1).setNumberFormat("0");
   sh.getRange(row, 9, 1, 1).setHorizontalAlignment("LEFT").setFontColor("#93C5FD").setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
   sh.getRange(row, 10, 1, 1).setHorizontalAlignment("LEFT").setFontColor("#C4B5FD").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+}
+
+function autoHealContentRow_(sh, row) {
+  sh.setRowHeight(row, 26);
+  sh.getRange(row, 1, 1, 12)
+    .setFontFamily("Inter")
+    .setFontSize(10)
+    .setFontColor("#E5E7EB")
+    .setVerticalAlignment("MIDDLE");
+
+  sh.getRange(row, 1, 1, 4).setBackground("#0B1220");
+  sh.getRange(row, 5, 1, 2).setBackground("#0C1528");
+  sh.getRange(row, 7, 1, 3).setBackground("#0A1A17");
+  sh.getRange(row, 10, 1, 3).setBackground("#171125");
+
+  sh.getRange(row, 1, 1, 1).setHorizontalAlignment("LEFT").setNumberFormat("@");
+  sh.getRange(row, 2, 1, 1).setHorizontalAlignment("CENTER").setNumberFormat("yyyy-mm-dd hh:mm");
+  sh.getRange(row, 3, 1, 1).setHorizontalAlignment("LEFT").setFontColor("#93C5FD").setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  sh.getRange(row, 4, 1, 1).setHorizontalAlignment("LEFT").setNumberFormat("@");
+  sh.getRange(row, 5, 1, 2).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange(row, 7, 1, 1).setHorizontalAlignment("CENTER");
+  sh.getRange(row, 8, 1, 1).setHorizontalAlignment("CENTER").setNumberFormat("yyyy-mm-dd");
+  sh.getRange(row, 9, 1, 1).setHorizontalAlignment("RIGHT").setNumberFormat("#,##0");
+  sh.getRange(row, 10, 1, 1).setHorizontalAlignment("CENTER");
+  sh.getRange(row, 11, 1, 1).setHorizontalAlignment("LEFT").setFontColor("#93C5FD").setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  sh.getRange(row, 12, 1, 1).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
 }
 
 function autoHealVideosRow_(sh, row) {
@@ -820,25 +880,28 @@ function autoHealDealsRow_(sh, row) {
 
 function autoHealTasksRow_(sh, row) {
   sh.setRowHeight(row, 26);
-  sh.getRange(row, 1, 1, 9)
+  sh.getRange(row, 1, 1, 19)
     .setFontFamily("Inter")
     .setFontSize(10)
     .setFontColor("#E5E7EB")
     .setVerticalAlignment("MIDDLE");
 
   const base = (row % 2 === 0) ? "#0E1A33" : "#0B1220";
-  sh.getRange(row, 1, 1, 9).setBackground(base);
-  sh.getRange(row, 1, 1, 3).setBackground(base);
-  sh.getRange(row, 4, 1, 3).setBackground(base === "#0B1220" ? "#171125" : "#211533");
-  sh.getRange(row, 7, 1, 3).setBackground(base === "#0B1220" ? "#0A1A17" : "#0B221F");
+  sh.getRange(row, 1, 1, 19).setBackground(base);
+  sh.getRange(row, 1, 1, 5).setBackground(base);
+  sh.getRange(row, 6, 1, 3).setBackground(base === "#0B1220" ? "#171125" : "#211533");
+  sh.getRange(row, 9, 1, 4).setBackground(base === "#0B1220" ? "#0A1A17" : "#0B221F");
+  sh.getRange(row, 13, 1, 4).setBackground(base === "#0B1220" ? "#10162A" : "#15203D");
+  sh.getRange(row, 17, 1, 3).setBackground(base === "#0B1220" ? "#171125" : "#211533");
 
   sh.getRange(row, 1, 1, 1).setNumberFormat("@").setHorizontalAlignment("LEFT");
   sh.getRange(row, 2, 1, 1).setNumberFormat("yyyy-mm-dd hh:mm").setHorizontalAlignment("CENTER");
-  sh.getRange(row, 3, 1, 1).setHorizontalAlignment("CENTER");
-  sh.getRange(row, 4, 1, 1).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
-  sh.getRange(row, 5, 1, 1).setNumberFormat("yyyy-mm-dd").setHorizontalAlignment("CENTER");
-  sh.getRange(row, 6, 1, 2).setHorizontalAlignment("CENTER");
-  sh.getRange(row, 8, 1, 2).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange(row, 3, 1, 1).setNumberFormat("yyyy-mm-dd hh:mm").setHorizontalAlignment("CENTER");
+  sh.getRange(row, 4, 1, 1).setNumberFormat("yyyy-mm-dd").setHorizontalAlignment("CENTER");
+  sh.getRange(row, 5, 1, 1).setHorizontalAlignment("CENTER");
+  sh.getRange(row, 6, 1, 2).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange(row, 8, 1, 2).setHorizontalAlignment("CENTER");
+  sh.getRange(row, 10, 1, 10).setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
 }
 
 function isKpiStudioLayout_(sh) {
@@ -1045,41 +1108,41 @@ function enhanceTasksUI_() {
   sh.setConditionalFormatRules([]);
 
   setWidths_(sh, [
-    [1, 180], [2, 160], [3, 150], [4, 380], [5, 130],
-    [6, 96], [7, 130], [8, 150], [9, 360]
+    [1, 180], [2, 160], [3, 160], [4, 120], [5, 130],
+    [6, 300], [7, 340], [8, 120], [9, 150], [10, 180],
+    [11, 320], [12, 180], [13, 280], [14, 180], [15, 300],
+    [16, 260], [17, 260], [18, 220], [19, 360]
   ]);
 
   sh.setFrozenRows(1);
-  sh.setFrozenColumns(3);
+  sh.setFrozenColumns(5);
   styleTasksHeaderPro_(sh);
   tintTasksColumnBands_(sh);
 
   const maxRows = sh.getMaxRows();
   if (maxRows > 1) {
     sh.setRowHeights(2, Math.min(maxRows - 1, 400), 26);
-    sh.getRange(2, 1, maxRows - 1, 9)
+    sh.getRange(2, 1, maxRows - 1, 19)
       .setFontColor("#E5E7EB")
       .setVerticalAlignment("MIDDLE");
   }
 
   sh.getRange("A:A").setHorizontalAlignment("LEFT").setNumberFormat("@");
   sh.getRange("B:B").setHorizontalAlignment("CENTER").setNumberFormat("yyyy-mm-dd hh:mm");
-  sh.getRange("C:C").setHorizontalAlignment("CENTER");
-  sh.getRange("D:D").setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange("C:C").setHorizontalAlignment("CENTER").setNumberFormat("yyyy-mm-dd hh:mm");
+  sh.getRange("D:D").setHorizontalAlignment("CENTER").setNumberFormat("yyyy-mm-dd");
   sh.getRange("E:E").setHorizontalAlignment("CENTER");
-  sh.getRange("F:G").setHorizontalAlignment("CENTER");
-  sh.getRange("H:I").setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange("F:G").setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange("H:I").setHorizontalAlignment("CENTER");
+  sh.getRange("J:Q").setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
+  sh.getRange("R:R").setHorizontalAlignment("LEFT");
+  sh.getRange("S:S").setHorizontalAlignment("LEFT").setWrapStrategy(SpreadsheetApp.WrapStrategy.WRAP);
 
-  sh.getRange("E:E").setNumberFormat("yyyy-mm-dd");
-  applyTextChips_(sh, 3, {
-    production: "#2563EB",
-    admin: "#64748B",
-    learning: "#A855F7",
-    health: "#22C55E",
-    other: "#334155"
+  applyTextChips_(sh, 5, {
+    video_content: "#2563EB",
+    video_edit: "#F59E0B",
   });
-  applyStatusColors_(sh, 7, ["todo","doing","done","blocked"]);
-  applyPriorityHeat_(sh, 6);
+  applyStatusColors_(sh, 8, ["pending","in_process","done"]);
   applyTasksDueDateHints_(sh);
 }
 
